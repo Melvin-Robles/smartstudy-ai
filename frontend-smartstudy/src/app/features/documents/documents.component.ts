@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, ElementRef, OnInit, inject, signal, viewChild } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnInit, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { uiError } from '../../core/ui-error';
 import { RouterLink } from '@angular/router';
 import { StudyStore } from '../../core/study.store';
 import { DocumentStatus } from '../../core/models';
@@ -37,13 +38,14 @@ import { DocumentStatus } from '../../core/models';
 })
 export class DocumentsComponent implements OnInit {
   private readonly study = inject(StudyStore);
+  private readonly destroyRef = inject(DestroyRef);
   readonly documents = this.study.documents;
   readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');
   readonly uploadError = signal('');
   readonly isDragging = signal(false);
 
   ngOnInit(): void {
-    this.study.loadDocuments().subscribe({ error: (error: unknown) => this.showError(error) });
+    this.study.loadDocuments().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: (error: unknown) => this.showError(error) });
   }
 
   onFileSelected(event: Event): void {
@@ -63,12 +65,12 @@ export class DocumentsComponent implements OnInit {
 
   remove(id: string): void {
     this.uploadError.set('');
-    this.study.remove(id).subscribe({ error: (error: unknown) => this.showError(error) });
+    this.study.remove(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: (error: unknown) => this.showError(error) });
   }
 
   retry(id: string): void {
     this.uploadError.set('');
-    this.study.retry(id).subscribe({ error: (error: unknown) => this.showError(error) });
+    this.study.retry(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: (error: unknown) => this.showError(error) });
   }
 
   statusLabel(status: DocumentStatus): string { return status === 'READY' ? 'Listo' : status === 'PROCESSING' ? 'Procesando' : status === 'FAILED' ? 'Falló' : 'Recibido'; }
@@ -76,14 +78,8 @@ export class DocumentsComponent implements OnInit {
   private processFile(file: File | undefined): void {
     if (!file) return;
     this.uploadError.set('');
-    this.study.upload(file).subscribe({ error: (error: unknown) => this.showError(error) });
+    this.study.upload(file).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: (error: unknown) => this.showError(error) });
   }
 
-  private showError(error: unknown): void {
-    if (error instanceof HttpErrorResponse && typeof error.error?.message === 'string') {
-      this.uploadError.set(error.error.message);
-      return;
-    }
-    this.uploadError.set('No se pudo completar la operación.');
-  }
+  private showError(error: unknown): void { this.uploadError.set(uiError(error)); }
 }

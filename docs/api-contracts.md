@@ -55,7 +55,8 @@ Crea una cuenta y devuelve un JWT.
 ```json
 {
   "email": "demo@smartstudy.local",
-  "password": "SmartStudyDemo123!"
+  "password": "SmartStudyDemo123!",
+  "ageYears": 11
 }
 ```
 
@@ -64,6 +65,7 @@ Reglas:
 - `email` debe tener formato de correo válido.
 - `password` debe tener al menos 8 caracteres.
 - El correo se guarda en minúsculas.
+- `ageYears` obligatorio, entero estricto de 1 a 120; 1–11 = GUIDED, 12–120 = ACADEMIC. No se persiste ni se incluye en JWT. No se acepta perfil enviado por el cliente.
 
 #### Respuesta `201 Created`
 
@@ -72,7 +74,8 @@ Reglas:
   "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
   "user": {
     "id": "cm123abc",
-    "email": "demo@smartstudy.local"
+    "email": "demo@smartstudy.local",
+    "educationalProfile": "GUIDED"
   }
 }
 ```
@@ -102,7 +105,8 @@ Inicia sesión y devuelve un JWT.
   "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
   "user": {
     "id": "cm123abc",
-    "email": "demo@smartstudy.local"
+    "email": "demo@smartstudy.local",
+    "educationalProfile": "GUIDED"
   }
 }
 ```
@@ -127,9 +131,14 @@ Authorization: Bearer <accessToken>
 ```json
 {
   "id": "cm123abc",
-  "email": "demo@smartstudy.local"
+  "email": "demo@smartstudy.local",
+  "educationalProfile": "GUIDED"
 }
 ```
+
+### `PATCH /auth/profile`
+
+Requiere JWT; solo para cuentas históricas con `educationalProfile: null`. Body: `{"ageYears": 12}`; respuesta 200 con el usuario (id, email, educationalProfile). No se permite repetir ni modificar el perfil (409 PROFILE_ALREADY_SET). La generación, lista de artefactos y práctica requieren un perfil completo (409 PROFILE_REQUIRED); el acceso a documentos sigue funcionando.
 
 ## Documentos
 
@@ -269,9 +278,9 @@ Elimina el documento, sus artefactos y el archivo almacenado.
 }
 ```
 
-## Generación de contenido con Gemini
+## Generación de contenido con FastAPI y Ollama local
 
-El documento debe tener estado `READY` antes de llamar estos endpoints. El backend procesa como máximo los primeros 100,000 caracteres del texto extraído.
+El documento debe tener estado `READY` y pertenecer al usuario autenticado. El backend envía a FastAPI el texto completo y el perfil obtenido de SQLite; no utiliza un perfil aportado por el navegador. FastAPI aplica sus límites de contexto (3,000 caracteres por defecto) y rechaza el exceso (422); no trunca silenciosamente. GUIDED: 1–3 puntos clave y 1–5 tarjetas. ACADEMIC: 1–5 puntos y 1–8 tarjetas. Solo referencias literales; se omite location si no hay evidencia de páginas. Las siguientes respuestas son ejemplos ilustrativos, no inferencias reales.
 
 ### `POST /documents/:id/artifacts/summary`
 
@@ -295,8 +304,7 @@ No requiere body.
     ],
     "sourceRefs": [
       {
-        "quote": "Cita breve y verificable del documento.",
-        "location": "Página 2"
+        "quote": "Cita breve y verificable del documento."
       }
     ]
   }
@@ -324,8 +332,7 @@ No requiere body.
         "answer": "El concepto principal es...",
         "explanation": "Esto significa que...",
         "sourceRef": {
-          "quote": "Cita breve y verificable del documento.",
-          "location": "Página 2"
+          "quote": "Cita breve y verificable del documento."
         }
       }
     ]
@@ -335,7 +342,7 @@ No requiere body.
 
 ### `GET /documents/:id/artifacts`
 
-Lista los resúmenes y flashcards generados para un documento.
+Lista únicamente los artefactos válidos compatibles con el perfil y la versión admitida de la skill. El historial anterior permanece en DB. Los endpoints de generación devuelven los mismos campos de trazabilidad y fecha que la consulta.
 
 #### Respuesta `200 OK`
 
@@ -348,10 +355,16 @@ Lista los resúmenes y flashcards generados para un documento.
       "summary": "El documento explica los conceptos principales...",
       "keyPoints": ["Primer concepto importante."],
       "sourceRefs": [
-        { "quote": "Cita breve y verificable.", "location": "Página 2" }
+        { "quote": "Cita breve y verificable." }
       ]
     },
-    "model": "gemini-3.5-flash-lite",
+    "model": "modelo-local:tag",
+    "educationalProfile": "GUIDED",
+    "provider": "ollama",
+    "skillName": "adaptive-study",
+    "skillVersion": "1.0.0",
+    "skillHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "modelDigest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     "promptVersion": "v1",
     "createdAt": "2026-11-28T12:40:00.000Z"
   }
@@ -361,20 +374,25 @@ Lista los resúmenes y flashcards generados para un documento.
 #### Errores frecuentes de generación
 
 - `404`: documento inexistente o perteneciente a otro usuario.
-- `503`: documento no listo, `GEMINI_API_KEY` ausente, cuota agotada o proveedor no disponible.
-- `502`: Gemini rechazó la solicitud o devolvió un resultado que el backend no pudo procesar.
+- `409`: PROFILE_REQUIRED o DOCUMENT_CHANGED.
+- `422`: fuente fuera de límites, evidencia insuficiente o contenido rechazado.
+- `503`: documento no listo o AGENT_UNAVAILABLE (incluye 401 interno, nunca se devuelve como 401 del usuario).
+- `502`: INVALID_GENERATION, respuesta que no cumple el contrato.
+- `504`: GENERATION_TIMEOUT.
+- No se guarda artefacto de una generación fallida.
 
 ## Sesiones de estudio
 
 ### `POST /study-sessions`
 
-Crea una sesión usando las últimas flashcards generadas para un documento.
+Crea una sesión usando el artefacto compatible exacto si se proporciona artifactId; en caso contrario usa las últimas flashcards compatibles.
 
 #### Body
 
 ```json
 {
-  "documentId": "cm456doc"
+  "documentId": "cm456doc",
+  "artifactId": "cm789cards"
 }
 ```
 
@@ -385,14 +403,15 @@ Crea una sesión usando las últimas flashcards generadas para un documento.
   "id": "cm999session",
   "documentId": "cm456doc",
   "artifactId": "cm789cards",
-  "totalCards": 10,
+  "totalCards": 5,
   "createdAt": "2026-11-28T12:45:00.000Z"
 }
 ```
 
 #### Errores frecuentes
 
-- `400`: no existen flashcards generadas para el documento.
+- `400`: no existen flashcards compatibles para el documento.
+- `409`: PROFILE_REQUIRED o ARTIFACT_INCOMPATIBLE. Las sesiones históricas incompatibles no se borran, pero no permiten consultar ni registrar intentos.
 - `404`: documento inexistente, de otro usuario o todavía no listo.
 
 ### `GET /study-sessions/:id`
@@ -406,7 +425,7 @@ Consulta una sesión y sus intentos registrados.
   "id": "cm999session",
   "documentId": "cm456doc",
   "artifactId": "cm789cards",
-  "totalCards": 10,
+  "totalCards": 5,
   "attempts": [
     {
       "id": "cmattempt1",
@@ -479,17 +498,19 @@ Errores comunes:
 | `400` | Body, archivo o parámetro inválido. |
 | `401` | Falta el Bearer token o es inválido/expiró. |
 | `404` | Recurso inexistente o no pertenece al usuario. |
-| `409` | Conflicto, normalmente correo ya registrado. |
+| `409` | Conflicto de cuenta, perfil, documento o artefacto. |
 | `413` | Archivo mayor al límite permitido. |
-| `502` | El proveedor de IA rechazó o no procesó la solicitud. |
+| `422` | Fuente o contenido rechazado por el agente. |
+| `502` | Respuesta inválida del agente. |
 | `503` | Servicio temporalmente no disponible o configuración incompleta. |
+| `504` | Tiempo de generación excedido. |
 
 ## Flujo recomendado del frontend
 
-1. Registrar o iniciar sesión.
+1. Registrar con ageYears o iniciar sesión; completar perfil pendiente (Angular Hito 6).
 2. Guardar `accessToken` y enviarlo como Bearer token.
 3. Subir el documento con `multipart/form-data`.
 4. Consultar `GET /documents/:id` hasta obtener `READY` o `FAILED`.
 5. Generar resumen o flashcards.
-6. Crear una sesión con `POST /study-sessions`.
+6. Crear una sesión con `POST /study-sessions` enviando el artifactId seleccionado. Angular navega desde un documento con query params documentId y artifactId, o usa selectores explícitos desde /flashcards.
 7. Registrar cada respuesta con `POST /study-sessions/:id/attempts`.

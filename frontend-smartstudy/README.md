@@ -1,34 +1,39 @@
-# SmartStudyAI
+# SmartStudyAI — Angular
 
-MVP frontend de SmartStudyAI, construido con Angular 22, standalone components, Angular Router, Signals, Reactive Forms y SCSS.
+MVP frontend Angular 22, standalone components, Router, Signals, Reactive Forms y SCSS. SmartStudy Focus se conserva (mismas imágenes, navegación, páginas, paleta y estructura de paneles).
 
-## Alcance implementado
+## Hito 6
 
-- Inicio de sesión demo con validación de email y contraseña.
-- Guard de navegación para proteger el espacio autenticado.
-- Dashboard con métricas y actividad reciente.
-- Biblioteca personal con carga de PDF, DOCX y TXT.
-- Estados de documento `UPLOADED`, `PROCESSING`, `READY` y `FAILED`.
-- Reintento y eliminación de documentos con artefactos derivados.
-- Detalle de documento con resumen, ideas principales y trazabilidad.
-- Práctica básica de flashcards y registro local de avance.
-
-La aplicación usa `AuthStore` y `StudyStore` como adaptadores HTTP hacia el backend real en `../backend-smartstudy/`. La URL base local es `http://localhost:3000/api/v1`.
+- Registro real con edad entera (1–120) únicamente al crear cuenta. Solo se persiste el JWT como antes; no se guarda la edad exacta ni se permite seleccionar perfil.
+- El perfil GUIDED/ACADEMIC viene de NestJS. Las cuentas históricas pueden completarlo una vez sin perder documentos; generación/práctica se habilitan al completarlo.
+- El guard verifica la identidad con /auth/me antes de mostrar datos privados al restaurar un JWT. Logout limpia documentos, artefactos y sesión activa y cancela las solicitudes y el polling. No invalida JWT por 503 del agente.
+- Resúmenes y tarjetas compatibles por documento; metadatos reales (perfil, proveedor, modelo, skill, versión, hash) y citas. Práctica con documento y artifactId específicos; sin fallback automático.
+- Dashboard conserva distribución visual y sustituye el porcentaje semanal fijo de la versión anterior por conteo real de documentos listos; sesiones e intentos siguen persistidos en backend.
+- Sin import de fuentes web: las fuentes originales se usan si están instaladas localmente, con fallback a la tipografía del sistema. No se añadieron imágenes ni dependencias.
 
 ## Ejecución
 
-```bash
-npm install
-npm run start:frontend
+Desde este directorio, con Node compatible con el lock de Angular 22:
+
+```powershell
+npm ci
+npm start
 ```
 
-Abre `http://localhost:4200/login`. Para la demo se acepta cualquier email válido y una contraseña de al menos ocho caracteres.
+Abre http://localhost:4200/login. Requiere backend NestJS disponible en http://localhost:3000/api/v1. Sigue el README raíz y de FastAPI para modelo y token interno. Usa cuentas ficticias, no datos reales de menores. No se inicia ni configura Ollama desde el navegador.
 
 ## Verificaciones
 
-```bash
-npm run build:frontend
-npm run test:frontend
+```powershell
+npm run test:core
+npm run build
+npx ngc -p tsconfig.spec.json --noEmit
+# Con Chrome instalado en Windows:
+npm test -- --browsers=ChromeHeadless
 ```
 
-El proyecto requiere Node compatible con la versión de Angular 22 instalada.
+Si Karma no detecta Chrome en Windows, indicar la ruta existente de chrome.exe mediante `$env:CHROME_BIN` y repetir. No ejecutar con la ruta de ejemplo si no existe.
+
+El runner `test:core` ejecuta los mismos specs Jasmine de servicios y clases mediante Angular TestBed/HttpTestingController, Zone.js y esbuild ya incluidos en el lock de Angular. No instala dependencias nuevas, no usa un navegador ni prueba el render; excluye los tres tests `education-ui.browser.spec.ts`. Karma sigue siendo el runner de navegador. No sustituir ni contar sus pruebas como aprobadas sin ejecución real.
+
+Ver [informe Hito 6](../docs/plan/step-08a-adaptive-agent/hito-6-report.md) para evidencias y guía manual Windows.

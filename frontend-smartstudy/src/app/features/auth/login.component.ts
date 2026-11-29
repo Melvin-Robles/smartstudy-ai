@@ -1,8 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthStore } from '../../core/auth.store';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize } from 'rxjs';
+import { ageValidators } from '../../core/educational-profile';
+import { uiError } from '../../core/ui-error';
 
 @Component({
   selector: 'app-login',
@@ -38,16 +41,26 @@ import { AuthStore } from '../../core/auth.store';
             <div class="field-heading"><label class="field-label" for="password">Contraseña</label>@if (!isRegisterMode()) { <a href="/login" (click)="$event.preventDefault()">¿Olvidaste tu contraseña?</a> }</div>
             <div class="password-wrap">
               <i class="uil uil-lock input-icon" aria-hidden="true"></i>
-              <input id="password" class="text-input" [type]="showPassword() ? 'text' : 'password'" formControlName="password" placeholder="Tu contraseña" autocomplete="current-password" [class.invalid]="passwordInvalid()" />
+              <input id="password" class="text-input" [type]="showPassword() ? 'text' : 'password'" formControlName="password" placeholder="Tu contraseña" [attr.autocomplete]="isRegisterMode() ? 'new-password' : 'current-password'" [class.invalid]="passwordInvalid()" />
               <button type="button" class="password-toggle" (click)="showPassword.set(!showPassword())" [attr.aria-label]="showPassword() ? 'Ocultar contraseña' : 'Mostrar contraseña'"><i class="uil" [class.uil-eye-slash]="showPassword()" [class.uil-eye]="!showPassword()"></i></button>
             </div>
             @if (passwordInvalid()) { <span class="field-error">La contraseña debe tener al menos 8 caracteres.</span> }
+
+            @if (isRegisterMode()) {
+              <div class="field-heading"><label class="field-label" for="ageYears">Edad en años</label></div>
+              <div class="input-wrap">
+                <i class="uil uil-user input-icon" aria-hidden="true"></i>
+                <input id="ageYears" class="text-input" type="number" min="1" max="120" step="1" inputmode="numeric" formControlName="ageYears" placeholder="Ej. 12" [class.invalid]="ageInvalid()" aria-describedby="age-help" />
+              </div>
+              <small id="age-help" class="age-help">Solo se guardará tu perfil educativo, no tu edad exacta.</small>
+              @if (ageInvalid()) { <span class="field-error">Ingresa una edad entera entre 1 y 120.</span> }
+            }
 
             <button class="primary-button full login-submit" type="submit" [disabled]="loading()">{{ loading() ? 'Conectando...' : (isRegisterMode() ? 'Crear cuenta' : 'Iniciar sesión') }}</button>
           </form>
 
           <div class="divider"><span>o</span></div>
-          <button class="secondary-link login-signup full" type="button" (click)="toggleMode()">{{ isRegisterMode() ? 'Ya tengo una cuenta' : 'Crear una cuenta gratuita' }}</button>
+          <button class="secondary-link login-signup full" type="button" (click)="toggleMode()" [disabled]="loading()">{{ isRegisterMode() ? 'Ya tengo una cuenta' : 'Crear una cuenta gratuita' }}</button>
         </div>
       </section>
 
@@ -62,48 +75,51 @@ export class LoginComponent {
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router);
   private readonly auth = inject(AuthStore);
+  private readonly destroyRef = inject(DestroyRef);
   readonly submitted = signal(false);
   readonly showPassword = signal(false);
   readonly loading = signal(false);
   readonly isRegisterMode = signal(false);
   readonly errorMessage = signal('');
-  readonly form = this.fb.nonNullable.group({
-    email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required, Validators.minLength(8)]],
+  readonly form = this.fb.group({
+    email: this.fb.nonNullable.control('', [Validators.required, Validators.email]),
+    password: this.fb.nonNullable.control('', [Validators.required, Validators.minLength(8)]),
+    ageYears: new FormControl<number | null>({ value: null, disabled: true }, ageValidators),
   });
 
   emailInvalid(): boolean { const control = this.form.controls.email; return control.invalid && (control.touched || this.submitted()); }
   passwordInvalid(): boolean { const control = this.form.controls.password; return control.invalid && (control.touched || this.submitted()); }
 
+  ageInvalid(): boolean { const control = this.form.controls.ageYears; return control.invalid && (control.touched || this.submitted()); }
+
   toggleMode(): void {
-    this.isRegisterMode.update((value) => !value);
+    if (this.loading()) return;
+    this.isRegisterMode.update(value => !value);
+    const age = this.form.controls.ageYears;
+    age.reset(null);
+    if (this.isRegisterMode()) age.enable(); else age.disable();
     this.submitted.set(false);
     this.errorMessage.set('');
   }
 
   submit(): void {
+    if (this.loading()) return;
     this.submitted.set(true);
     this.errorMessage.set('');
     if (this.form.invalid) return;
+    const { email, password, ageYears } = this.form.getRawValue();
+    if (this.isRegisterMode() && ageYears === null) return;
     this.loading.set(true);
-    const { email, password } = this.form.getRawValue();
-    const request = this.isRegisterMode() ? this.auth.register(email, password) : this.auth.login(email, password);
-    request.subscribe({
+    const request = this.isRegisterMode() && ageYears !== null
+      ? this.auth.register(email, password, ageYears)
+      : this.auth.login(email, password);
+    request.pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.loading.set(false))).subscribe({
       next: () => {
-        this.loading.set(false);
+        this.form.controls.ageYears.reset(null);
+        this.form.controls.password.reset('');
         void this.router.navigateByUrl('/dashboard');
       },
-      error: (error: unknown) => {
-        this.loading.set(false);
-        this.errorMessage.set(this.getErrorMessage(error));
-      },
+      error: error => this.errorMessage.set(uiError(error, 'No se pudo conectar con el backend.')),
     });
-  }
-
-  private getErrorMessage(error: unknown): string {
-    if (error instanceof HttpErrorResponse) {
-      return typeof error.error?.message === 'string' ? error.error.message : 'No se pudo conectar con el backend.';
-    }
-    return 'No se pudo completar la operación.';
   }
 }

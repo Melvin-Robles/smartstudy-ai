@@ -14,34 +14,40 @@ enum DocumentStatus {
   FAILED
 }
 
+enum EducationalProfile {
+  GUIDED
+  ACADEMIC
+}
+
 enum ArtifactType {
   SUMMARY
   FLASHCARDS
 }
 
 model User {
-  id           String          @id @default(cuid())
-  email        String          @unique
-  passwordHash String
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
-  documents    Document[]
-  sessions     StudySession[]
+  id                 String              @id @default(cuid())
+  email              String              @unique
+  passwordHash       String
+  educationalProfile EducationalProfile?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  documents          Document[]
+  sessions           StudySession[]
 }
 
 model Document {
-  id            String         @id @default(cuid())
+  id            String              @id @default(cuid())
   ownerId       String
-  owner         User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  owner         User                @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   originalName  String
-  storageKey    String         @unique
+  storageKey    String              @unique
   mimeType      String
   sizeBytes     Int
-  status        DocumentStatus @default(UPLOADED)
+  status        DocumentStatus      @default(UPLOADED)
   extractedText String?
   failureReason String?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
   artifacts     GeneratedArtifact[]
   sessions      StudySession[]
 
@@ -49,18 +55,25 @@ model Document {
 }
 
 model GeneratedArtifact {
-  id            String       @id @default(cuid())
-  documentId    String
-  document      Document     @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  type          ArtifactType
-  payload       String
-  sourceRefs    String
-  model         String
-  promptVersion String
-  createdAt     DateTime     @default(now())
-  sessions      StudySession[]
+  id                 String              @id @default(cuid())
+  documentId         String
+  document           Document            @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  type               ArtifactType
+  payload            String
+  sourceRefs         String
+  model              String
+  promptVersion      String
+  educationalProfile EducationalProfile?
+  skillName          String?
+  skillVersion       String?
+  provider           String?
+  skillHash          String?
+  modelDigest        String?
+  createdAt          DateTime            @default(now())
+  sessions           StudySession[]
 
   @@index([documentId, type, createdAt])
+  @@index([documentId, type, educationalProfile, createdAt])
 }
 
 model StudySession {
@@ -78,12 +91,12 @@ model StudySession {
 }
 
 model StudyAttempt {
-  id         String       @id @default(cuid())
-  sessionId  String
-  session    StudySession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  cardIndex  Int
-  correct    Boolean
-  createdAt  DateTime     @default(now())
+  id        String       @id @default(cuid())
+  sessionId String
+  session   StudySession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  cardIndex Int
+  correct   Boolean
+  createdAt DateTime     @default(now())
 
   @@index([sessionId, createdAt])
 }

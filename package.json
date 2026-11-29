@@ -12,6 +12,7 @@
     "test:backend": "npm --prefix backend-smartstudy run test",
     "lint:backend": "npm --prefix backend-smartstudy run lint",
     "prisma:generate": "npm --prefix backend-smartstudy run prisma:generate",
-    "prisma:push": "npm --prefix backend-smartstudy run prisma:push"
+    "prisma:push": "npm --prefix backend-smartstudy run prisma:push",
+    "test:frontend:core": "npm --prefix frontend-smartstudy run test:core"
   }
 }

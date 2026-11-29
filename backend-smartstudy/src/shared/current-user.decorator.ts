@@ -1,11 +1,13 @@
-import { createParamDecorator } from '@nestjs/common';
-import type { ExecutionContext } from '@nestjs/common';
-import type { Request } from 'express';
-import type { AuthenticatedUser } from './authenticated-user';
+import { createParamDecorator } from "@nestjs/common";
+import type { ExecutionContext } from "@nestjs/common";
+import type { Request } from "express";
+import type { AuthenticatedPrincipal } from "./authenticated-user";
 
 export const CurrentUser = createParamDecorator(
-  (_data: unknown, context: ExecutionContext): AuthenticatedUser => {
-    const request = context.switchToHttp().getRequest<Request & { user: AuthenticatedUser }>();
+  (_data: unknown, context: ExecutionContext): AuthenticatedPrincipal => {
+    const request = context
+      .switchToHttp()
+      .getRequest<Request & { user: AuthenticatedPrincipal }>();
     return request.user;
   },
 );

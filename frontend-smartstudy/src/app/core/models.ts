@@ -1,9 +1,11 @@
-export type DocumentStatus = 'UPLOADED' | 'PROCESSING' | 'READY' | 'FAILED';
-export type ArtifactType = 'SUMMARY' | 'FLASHCARDS';
+export type DocumentStatus = "UPLOADED" | "PROCESSING" | "READY" | "FAILED";
+export type ArtifactType = "SUMMARY" | "FLASHCARDS";
+export type EducationalProfile = "GUIDED" | "ACADEMIC";
 
 export interface AuthenticatedUser {
   id: string;
   email: string;
+  educationalProfile: EducationalProfile | null;
 }
 
 export interface AuthResponse {
@@ -48,13 +50,19 @@ export interface GeneratedArtifact {
   payload: SummaryPayload | FlashcardPayload;
   model: string;
   promptVersion: string;
+  educationalProfile: EducationalProfile;
+  provider: string;
+  skillName: string;
+  skillVersion: string;
+  skillHash: string;
+  modelDigest: string;
   createdAt: string;
 }
 
 export interface StudyDocument {
   id: string;
   name: string;
-  type: 'PDF' | 'DOCX' | 'TXT';
+  type: "PDF" | "DOCX" | "TXT";
   size: string;
   uploadedAt: string;
   status: DocumentStatus;
@@ -67,6 +75,7 @@ export interface StudyDocument {
 export interface Flashcard {
   id: string;
   documentId: string;
+  artifactId: string;
   question: string;
   answer: string;
   explanation: string;

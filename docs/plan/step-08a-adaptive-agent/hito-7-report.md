@@ -40,3 +40,7 @@ Cierre de Hito 7 condicionado a benchmark real, selección por evidencia, 16/16 
 ChatGPT apoyó la propuesta de candidatos y la instrumentación. Se contrastaron especificaciones de modelos y campos de métricas con documentación oficial de Ollama, se conservaron los tamaños de catálogo separados de las mediciones, se construyeron pruebas RED/GREEN y se verificaron casos de bloqueo e integridad de la rúbrica humana. Se descartó simular un benchmark o rellenar resultados no obtenidos. La elección del modelo y la calificación educativa requieren ejecución real y revisión por estudiante/evaluador; son decisiones no delegadas a la IA.
 
 El Hito 8 se reserva a documentación final, empaquetado y revisión institucional tras la evidencia de aceptación.
+
+## Addendum 29/11/2026 — unificación y verificador de evidencias
+
+La unificación con los modos de práctica (ADR-0003) no modifica el evaluador, la skill `adaptive-study`, los contratos ni los parámetros de inferencia. Se añaden el [runbook movido fuera del README](hito-7-runbook-windows.md), el [checklist de evidencias](hito-7-evidence-checklist.md) y `scripts/check-hito7-evidence.py`. **El estado del Hito 7 no cambia: IN_REVIEW / BLOCKED**; no existe evidencia real nueva.

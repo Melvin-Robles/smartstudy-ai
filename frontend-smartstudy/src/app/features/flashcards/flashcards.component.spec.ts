@@ -45,6 +45,12 @@ const artifact = (id: string): GeneratedArtifact => ({
   createdAt: stamp,
 });
 
+const twoCardArtifact = (id: string): GeneratedArtifact => {
+  const base = artifact(id);
+  const first = (base.payload as { flashcards: { question: string; answer: string; explanation: string; sourceRef: { quote: string } }[] }).flashcards[0];
+  return { ...base, payload: { flashcards: [first, { ...first, question: "Pregunta 2 " + id }] } };
+};
+
 describe("Flashcards page selection logic (without rendering)", () => {
   let component: FlashcardsComponent;
   let auth: AuthStore;
@@ -146,5 +152,38 @@ describe("Flashcards page selection logic (without rendering)", () => {
       .flush([artifact("latest"), artifact("old")]);
     flushSession("latest");
     expect(component.currentCard()?.question).toBe("Pregunta latest");
+  });
+  it("navigates between versions inside the important-review route", () => {
+    select();
+    flushSession();
+    component.selectArtifact({ target: { value: "latest" } } as unknown as Event);
+    const router = TestBed.inject(Router) as unknown as { navigate: jasmine.Spy };
+    expect(router.navigate).toHaveBeenCalledWith(["/flashcards/important"], { queryParams: { documentId: "selected", artifactId: "latest" } });
+  });
+  it("keeps cycling pending cards and reaches 100% only when every card is known, never beyond", () => {
+    start("selected", "pair");
+    http.expectOne(API_BASE_URL + "/documents/selected/artifacts").flush([twoCardArtifact("pair")]);
+    http.expectOne(API_BASE_URL + "/study-sessions").flush({ id: "session-pair", documentId: "selected", artifactId: "pair", totalCards: 2, createdAt: stamp });
+    const answer = (index: number, correct: boolean) => {
+      component.mark(correct);
+      http
+        .expectOne(API_BASE_URL + "/study-sessions/session-pair/attempts")
+        .flush({ id: "a" + index + correct, sessionId: "session-pair", cardIndex: index, correct, createdAt: stamp });
+    };
+    answer(0, false); // "Repasar después"
+    expect(component.currentIndex()).toBe(1);
+    expect(component.progress()).toBe(0);
+    answer(1, true);
+    expect(component.progress()).toBe(50);
+    expect(component.currentIndex()).toBe(0); // vuelve a la pendiente
+    expect(component.finished()).toBeFalse();
+    answer(0, true);
+    expect(component.progress()).toBe(100);
+    expect(component.finished()).toBeTrue();
+    expect(study.completedCards()).toBe(2);
+    component.mark(true); // más clics en "Lo sé" no hacen nada
+    http.expectNone(API_BASE_URL + "/study-sessions/session-pair/attempts");
+    expect(component.progress()).toBe(100);
+    expect(study.completedCards()).toBe(2);
   });
 });

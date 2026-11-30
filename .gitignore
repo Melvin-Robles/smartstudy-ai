@@ -7,3 +7,10 @@ out-tsc/
 backend-smartstudy/storage/
 backend-smartstudy/prisma/*.db
 backend-smartstudy/prisma/*.db-journal
+.env
+.env.local
+evaluation-results/
+agent-smartstudy/.venv/
+__pycache__/
+.pytest_cache/
+.core-tests-*/

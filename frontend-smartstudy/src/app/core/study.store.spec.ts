@@ -5,7 +5,7 @@ import { API_BASE_URL } from "./api.config";
 import { apiInterceptor } from "./api.interceptor";
 import { AuthStore } from "./auth.store";
 import { StudyStore } from "./study.store";
-import { ApiDocument, EducationalProfile, GeneratedArtifact, StudySession } from "./models";
+import { ApiDocument, EducationalProfile, FlashcardPayload, GeneratedArtifact, StudySession } from "./models";
 
 const stamp = "2026-11-27T12:00:00.000Z";
 const document = (id: string, status: ApiDocument["status"] = "READY"): ApiDocument => ({
@@ -50,6 +50,11 @@ const cards = (id: string, profile: EducationalProfile = "GUIDED"): GeneratedArt
   },
   ...metadata(profile),
 });
+const twoCards = (id: string): GeneratedArtifact => {
+  const base = cards(id);
+  const first = (base.payload as FlashcardPayload).flashcards[0];
+  return { ...base, payload: { flashcards: [first, { ...first, question: "Pregunta 2 " + id }] } };
+};
 const practice = (documentId: string, artifactId: string): StudySession => ({
   id: "session-" + artifactId,
   documentId,
@@ -282,5 +287,57 @@ describe("StudyStore", () => {
     });
     expect(failed).toBeTrue();
     http.expectNone(API_BASE_URL + "/documents/a/artifacts/flashcards");
+  });
+
+  describe("progress of the active session", () => {
+    function startTwoCardSession() {
+      loadDocs("a");
+      loadArtifacts("a", twoCards("c"));
+      store.createSession("a", "c").subscribe();
+      http.expectOne(API_BASE_URL + "/study-sessions").flush({ ...practice("a", "c"), totalCards: 2 });
+    }
+    function answer(index: number, correct: boolean) {
+      let failed = false;
+      store.recordAttempt("session-c", index, correct).subscribe({ error: () => (failed = true) });
+      return { failed: () => failed };
+    }
+    function confirm(index: number, correct: boolean) {
+      http
+        .expectOne(API_BASE_URL + "/study-sessions/session-c/attempts")
+        .flush({ id: "t" + index + correct, sessionId: "session-c", cardIndex: index, correct, createdAt: stamp });
+    }
+
+    it("counts each known card once and never exceeds the total", () => {
+      startTwoCardSession();
+      answer(0, true);
+      confirm(0, true);
+      expect(store.completedCards()).toBe(1);
+      expect(answer(0, true).failed()).toBeTrue();
+      http.expectNone(API_BASE_URL + "/study-sessions/session-c/attempts");
+      answer(1, true);
+      confirm(1, true);
+      expect(store.completedCards()).toBe(2);
+      expect(answer(1, true).failed()).toBeTrue();
+      http.expectNone(API_BASE_URL + "/study-sessions/session-c/attempts");
+      expect(store.completedCards()).toBe(2);
+    });
+
+    it("lets a card marked for later be answered again and then counts it once", () => {
+      startTwoCardSession();
+      answer(0, false);
+      confirm(0, false);
+      expect(store.completedCards()).toBe(0);
+      answer(0, true);
+      confirm(0, true);
+      expect(store.completedCards()).toBe(1);
+      expect(store.knownCards().has(0)).toBeTrue();
+    });
+
+    it("rejects an index outside the session without calling the API", () => {
+      startTwoCardSession();
+      expect(answer(2, true).failed()).toBeTrue();
+      http.expectNone(API_BASE_URL + "/study-sessions/session-c/attempts");
+      expect(store.completedCards()).toBe(0);
+    });
   });
 });

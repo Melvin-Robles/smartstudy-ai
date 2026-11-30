@@ -18,4 +18,9 @@
 | FR-014 | El sistema debe generar cuestionarios de varios tipos. | P1 | No |
 | FR-015 | El sistema debe calcular progreso y debilidades de aprendizaje. | P2 | No |
 | FR-016 | El sistema debe ofrecer recomendaciones y repetición espaciada. | P2 | No |
-
+| FR-017 | La práctica de flashcards debe ofrecer una vista de selección (documento, versión de flashcards y modo: "Repasa lo importante" o "Repaso intensivo"). | P0 | Sí |
+| FR-018 | "Repaso intensivo" debe mostrar una cuadrícula de tarjetas de tamaño uniforme, con una sola girada a la vez, que vuelve a la pregunta a los 10 s o con un nuevo clic; su progreso es la proporción de tarjetas giradas. | P0 | Sí |
+| FR-019 | El progreso de "Repasa lo importante" cuenta tarjetas conocidas únicas y no supera el 100 % ni el total. | P0 | Sí |
+| FR-020 | Ante un 401 autenticado el frontend cierra la sesión local y redirige a `/login`. | P0 | Sí |
+| FR-021 | La biblioteca permite buscar documentos por nombre sin distinguir mayúsculas, minúsculas ni acentos. | P1 | Sí |
+| FR-022 | El repositorio incluye skills de desarrollo y `AGENTS.md` que las hacen de uso explícito; la skill de producción no cambia. | P2 | Sí |

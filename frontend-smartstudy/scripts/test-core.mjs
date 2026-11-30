@@ -41,8 +41,11 @@ try {
       "src/app/core/study.store.spec.ts",
       "src/app/core/auth.store.spec.ts",
       "src/app/core/auth.guard.spec.ts",
+      "src/app/core/api.interceptor.spec.ts",
       "src/app/features/auth/login.component.spec.ts",
       "src/app/features/flashcards/flashcards.component.spec.ts",
+      "src/app/features/flashcards/intensive-review.component.spec.ts",
+      "src/app/features/flashcards/practice-selection.component.spec.ts",
       "src/app/features/documents/document-detail.component.spec.ts",
     );
   const bundle = join(dir, "specs.mjs");

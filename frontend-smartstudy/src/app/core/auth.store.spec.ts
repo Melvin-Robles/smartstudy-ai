@@ -1,6 +1,7 @@
 import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import { HttpTestingController, provideHttpClientTesting } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
+import { Router } from "@angular/router";
 import { API_BASE_URL } from "./api.config";
 import { apiInterceptor } from "./api.interceptor";
 import { AuthStore } from "./auth.store";
@@ -18,10 +19,16 @@ const session = (id: string, educationalProfile: "GUIDED" | "ACADEMIC" | null) =
 describe("AuthStore and API interceptor", () => {
   let auth: AuthStore;
   let http: HttpTestingController;
+  const navigateByUrl = jasmine.createSpy("navigateByUrl").and.resolveTo(true);
   beforeEach(() => {
     localStorage.removeItem("smartstudy.accessToken");
+    navigateByUrl.calls.reset();
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(withInterceptors([apiInterceptor])), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(withInterceptors([apiInterceptor])),
+        provideHttpClientTesting(),
+        { provide: Router, useValue: { url: "/documents", navigateByUrl } },
+      ],
     });
     auth = TestBed.inject(AuthStore);
     http = TestBed.inject(HttpTestingController);
@@ -115,5 +122,17 @@ describe("AuthStore and API interceptor", () => {
     http.expectOne(API_BASE_URL + "/auth/me").flush({}, { status: 401, statusText: "Unauthorized" });
     expect(auth.token()).toBeNull();
     expect(auth.user()).toBeNull();
+    expect(navigateByUrl).toHaveBeenCalledWith("/login", { replaceUrl: true });
+  });
+  it("redirects to /login when a protected request returns 401 (expired token)", () => {
+    login();
+    auth.restoreSession(true).subscribe();
+    http.expectOne(API_BASE_URL + "/auth/me").flush({ message: "Token inválido o expirado." }, { status: 401, statusText: "Unauthorized" });
+    expect(navigateByUrl).toHaveBeenCalledTimes(1);
+  });
+  it("does not redirect for invalid credentials in the login request", () => {
+    auth.login("demo@example.invalid", "incorrecta").subscribe({ error: () => undefined });
+    http.expectOne(API_BASE_URL + "/auth/session").flush({ message: "Correo o contraseña inválidos." }, { status: 401, statusText: "Unauthorized" });
+    expect(navigateByUrl).not.toHaveBeenCalled();
   });
 });

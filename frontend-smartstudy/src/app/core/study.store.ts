@@ -66,14 +66,19 @@ export class StudyStore {
     const session = this.activeSession();
     return session ? this.cardsFor(session.documentId, session.artifactId) : [];
   });
-  readonly completedCards = computed(
-    () =>
-      new Set(
-        this.activeSession()
-          ?.attempts?.filter((attempt) => attempt.correct)
-          .map((attempt) => attempt.cardIndex) ?? [],
-      ).size,
-  );
+  /** Índices conocidos: último intento de cada tarjeta correcto y dentro del total de la sesión. */
+  readonly knownCards = computed<ReadonlySet<number>>(() => {
+    const session = this.activeSession();
+    const latest = new Map<number, boolean>();
+    for (const attempt of session?.attempts ?? []) latest.set(attempt.cardIndex, attempt.correct);
+    const known = new Set<number>();
+    latest.forEach((correct, index) => {
+      if (correct && session && index < session.totalCards) known.add(index);
+    });
+    return known;
+  });
+  /** Tarjetas conocidas únicas; nunca supera `totalCards`, por lo que el progreso no pasa de 100 %. */
+  readonly completedCards = computed(() => this.knownCards().size);
   readonly attemptedCards = computed(
     () => new Set(this.activeSession()?.attempts?.map((attempt) => attempt.cardIndex) ?? []).size,
   );
@@ -333,10 +338,10 @@ export class StudyStore {
         !Number.isInteger(cardIndex) ||
         cardIndex < 0 ||
         cardIndex >= this.sessionCards().length ||
-        session.attempts?.some((attempt) => attempt.cardIndex === cardIndex)
+        this.knownCards().has(cardIndex)
       ) {
         return throwError(
-          () => new StudyOperationError("La tarjeta no pertenece a la sesión activa o ya fue respondida."),
+          () => new StudyOperationError("La tarjeta no pertenece a la sesión activa o ya fue marcada como conocida."),
         );
       }
       const revision = this.sessionRevision;
@@ -352,8 +357,8 @@ export class StudyStore {
             )
               throw new StudyOperationError("No se pudo confirmar el intento.");
             const active = this.activeSession();
-            if (active && !active.attempts?.some((item) => item.cardIndex === cardIndex))
-              this.sessionState.set({ ...active, attempts: [...(active.attempts ?? []), attempt] });
+            // "Repasar después" permite volver a responder la tarjeta: se conserva el historial de intentos.
+            if (active) this.sessionState.set({ ...active, attempts: [...(active.attempts ?? []), attempt] });
           }),
         );
     });

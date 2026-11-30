@@ -17,7 +17,9 @@ export const routes: Routes = [
       { path: 'dashboard', loadComponent: () => import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent) },
       { path: 'documents', loadComponent: () => import('./features/documents/documents.component').then((m) => m.DocumentsComponent) },
       { path: 'documents/:id', loadComponent: () => import('./features/documents/document-detail.component').then((m) => m.DocumentDetailComponent) },
-      { path: 'flashcards', loadComponent: () => import('./features/flashcards/flashcards.component').then((m) => m.FlashcardsComponent) }
+      { path: 'flashcards', pathMatch: 'full', loadComponent: () => import('./features/flashcards/practice-selection.component').then((m) => m.PracticeSelectionComponent) },
+      { path: 'flashcards/important', loadComponent: () => import('./features/flashcards/flashcards.component').then((m) => m.FlashcardsComponent) },
+      { path: 'flashcards/intensive', loadComponent: () => import('./features/flashcards/intensive-review.component').then((m) => m.IntensiveReviewComponent) }
     ]
   },
   { path: '**', redirectTo: 'login' }

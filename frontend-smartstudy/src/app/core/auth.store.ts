@@ -130,6 +130,21 @@ export class AuthStore {
     this.clearSession();
   }
 
+  /**
+   * Falso solo si el token ya venció según su claim `exp`. Un token ausente es inválido; uno que no se pueda
+   * decodificar se deja a la API (autoridad de validación), que responderá 401 si corresponde.
+   */
+  hasValidToken(): boolean {
+    const token = this.token();
+    if (!token) return false;
+    try {
+      const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))) as { exp?: unknown };
+      return typeof payload.exp !== "number" || payload.exp * 1000 > Date.now();
+    } catch {
+      return true;
+    }
+  }
+
   clearSessionIfCurrent(version: number): void {
     if (this.isCurrentSession(version)) this.clearSession();
   }

@@ -14,7 +14,7 @@ import { StudyOperationError, uiError } from '../../core/ui-error';
   imports: [RouterLink, ArtifactMetadataComponent],
   template: `
     <div class="practice-page">
-      <a class="back-link" routerLink="/dashboard"><i class="uil uil-arrow-left"></i> Volver al inicio</a>
+      <a class="back-link" routerLink="/flashcards" [queryParams]="backParams()"><i class="uil uil-arrow-left"></i> Volver a modos de práctica</a>
       <div class="practice-heading"><div><h1>Repasa lo importante</h1></div>@if (cards().length && !finished()) {<span class="practice-counter">{{ currentIndex() + 1 }} / {{ cards().length }}</span>}</div>
       @if (errorMessage()) { <div class="form-alert error" role="alert">{{ errorMessage() }}</div> }
       @if (auth.profile()) {
@@ -39,7 +39,7 @@ import { StudyOperationError, uiError } from '../../core/ui-error';
         @if (loading()) {
           <div class="empty-state" role="status"><span><i class="uil uil-book-open"></i></span><p>Cargando material de estudio...</p></div>
         } @else if (finished()) {
-          <div class="empty-state"><span><i class="uil uil-check-circle"></i></span><h2>Sesión completada</h2><p>Conocías {{ study.completedCards() }} de {{ cards().length }} tarjetas.</p><a routerLink="/flashcards" class="secondary-button">Elegir material de estudio</a></div>
+          <div class="empty-state"><span><i class="uil uil-check-circle"></i></span><h2>¡Completaste todas las flashcards!</h2><p>Conoces {{ study.completedCards() }} de {{ cards().length }} tarjetas.</p><div class="practice-actions"><button class="ghost-button" type="button" (click)="restart()" [disabled]="submitting()">Reiniciar sesión</button><a routerLink="/flashcards" [queryParams]="backParams()" class="secondary-button">Elegir otro modo</a></div></div>
         } @else if (currentCard(); as card) {
           <div class="practice-layout">
             <section class="practice-main">
@@ -92,9 +92,16 @@ export class FlashcardsComponent implements OnInit {
   readonly errorMessage = signal('');
   readonly loading = signal(false);
   readonly submitting = signal(false);
-  readonly currentCard = computed(() => this.cards()[this.currentIndex()] ?? null);
-  readonly finished = computed(() => this.cards().length > 0 && this.currentIndex() >= this.cards().length);
-  readonly progress = computed(() => this.cards().length ? Math.round((this.study.attemptedCards() / this.cards().length) * 100) : 0);
+  readonly currentCard = computed(() => (this.finished() ? null : (this.cards()[this.currentIndex()] ?? null)));
+  /** La sesión termina cuando todas las tarjetas están conocidas ("Lo sé"); no antes. */
+  readonly finished = computed(() => this.cards().length > 0 && this.study.completedCards() >= this.cards().length);
+  /** Progreso = tarjetas conocidas únicas / total, acotado a 100 %. */
+  readonly progress = computed(() => this.cards().length ? Math.min(100, Math.round((this.study.completedCards() / this.cards().length) * 100)) : 0);
+  readonly backParams = computed(() => {
+    const documentId = this.selectedDocumentId();
+    const artifactId = this.selectedArtifactId();
+    return documentId ? (artifactId ? { documentId, artifactId } : { documentId }) : {};
+  });
 
   ngOnInit(): void {
     combineLatest([this.route.queryParamMap, this.auth.profileChanges$]).pipe(
@@ -136,13 +143,13 @@ export class FlashcardsComponent implements OnInit {
 
   selectDocument(event: Event): void {
     const documentId = (event.target as HTMLSelectElement).value;
-    void this.router.navigate(['/flashcards'], {queryParams: documentId ? {documentId} : {}});
+    void this.router.navigate(['/flashcards/important'], {queryParams: documentId ? {documentId} : {}});
   }
 
   selectArtifact(event: Event): void {
     const artifactId = (event.target as HTMLSelectElement).value;
     const documentId = this.selectedDocumentId();
-    void this.router.navigate(['/flashcards'], {queryParams: artifactId ? {documentId, artifactId} : {documentId}});
+    void this.router.navigate(['/flashcards/important'], {queryParams: artifactId ? {documentId, artifactId} : {documentId}});
   }
 
   versionLabel(artifact: GeneratedArtifact): string {
@@ -152,7 +159,7 @@ export class FlashcardsComponent implements OnInit {
 
   mark(correct: boolean): void {
     const session = this.study.activeSession();
-    if (!session || !this.currentCard() || this.submitting()) return;
+    if (!session || !this.currentCard() || this.submitting() || this.finished()) return;
     const index = this.currentIndex();
     this.submitting.set(true);
     this.errorMessage.set('');
@@ -163,11 +170,38 @@ export class FlashcardsComponent implements OnInit {
     ).subscribe({
       next: () => {
         if (this.study.activeSession()?.id !== session.id) return;
-        this.currentIndex.set(index + 1);
+        this.currentIndex.set(this.nextPending(index));
         this.flipped.set(false);
       },
       error: error => this.setError(error),
     });
+  }
+
+  /** Reinicia la práctica con una sesión nueva del mismo material. */
+  restart(): void {
+    const documentId = this.selectedDocumentId();
+    const artifactId = this.selectedArtifactId();
+    if (!documentId || !artifactId || this.submitting()) return;
+    this.errorMessage.set('');
+    this.submitting.set(true);
+    this.study.createSession(documentId, artifactId).pipe(
+      takeUntil(this.selectionChanged),
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.submitting.set(false)),
+    ).subscribe({
+      next: () => { this.currentIndex.set(0); this.flipped.set(false); },
+      error: error => this.setError(error),
+    });
+  }
+
+  /** Siguiente tarjeta aún no conocida, avanzando de forma circular desde la actual. */
+  private nextPending(from: number): number {
+    const total = this.cards().length;
+    for (let step = 1; step <= total; step += 1) {
+      const candidate = (from + step) % total;
+      if (!this.study.knownCards().has(candidate)) return candidate;
+    }
+    return from;
   }
 
   private setError(error: unknown): void {

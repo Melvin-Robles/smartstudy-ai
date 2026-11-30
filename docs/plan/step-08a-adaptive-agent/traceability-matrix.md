@@ -68,3 +68,5 @@ Estado observado al cierre de la ejecución técnica del Hito 6. PASS significa 
 FR/NFR se cubren por los casos vinculados, criterios de aceptación y revisión de arquitectura/dependencias/UI.
 
 **Hito 7 (instrumentación):** se añade el [reporte](hito-7-report.md) y [runbook](../../../agent-smartstudy/evaluation/README.md) para T14/T23/T27/T29–T32/T55/T60. Los estados anteriores se mantienen: no hay resultados reales de Ollama ni Windows en este entorno.
+
+**Unificación (ADR-0003):** los casos CP-01..CP-14 de [test-plans](../../test-plans.md) son adicionales a los 60 y están NOT RUN; no modifican ningún estado anterior.

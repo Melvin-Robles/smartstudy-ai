@@ -164,3 +164,46 @@ h3 { font-size: 1rem; }
 .source-quotes { margin: .7rem 0 0; padding-left: 1.4rem; color: var(--muted); font-size: .8rem; line-height: 1.6; }
 .flashcard-explanation { margin: .6rem 0 0; color: var(--muted); line-height: 1.55; }
 @media (max-width: 760px) { .profile-completion, .study-selection { grid-template-columns: 1fr; } .education-chip { font-size: .65rem; } .topbar-actions { gap: .4rem; } }
+
+/* Selección de práctica */
+.practice-doc-name { margin: -1rem 0 1.5rem; color: var(--muted); font-size: .8rem; }
+.doc-picker { margin-bottom: 1.5rem; }
+.doc-picker-list { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .6rem; }
+.doc-picker-item { display: grid; gap: .15rem; max-width: 280px; padding: .65rem .9rem; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); text-align: left; }
+.doc-picker-item strong { overflow: hidden; font-size: .78rem; text-overflow: ellipsis; white-space: nowrap; }
+.doc-picker-item small { color: var(--muted); font-size: .68rem; }
+.doc-picker-item.selected { border-color: var(--primary); background: var(--primary-soft); }
+.mode-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.5rem; max-width: 1050px; }
+.mode-card { display: flex; flex-direction: column; gap: .75rem; padding: 1.75rem; border: 1px solid var(--line); border-top: 3px solid var(--primary); border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); transition: border-color .15s, transform .15s; }
+.mode-card.disabled { border-top-color: var(--line); opacity: .55; pointer-events: none; }
+.mode-card:hover, .mode-card:focus-visible { border-color: #a7adf1; transform: translateY(-2px); }
+.mode-card p { flex: 1; color: var(--muted); font-size: .8rem; line-height: 1.6; }
+.mode-icon { display: grid; width: 44px; height: 44px; place-items: center; border-radius: 12px; color: var(--primary); background: var(--primary-soft); font-size: 1.3rem; }
+.mode-icon.teal-bg { color: var(--teal); background: var(--teal-soft); }
+.practice-complete { display: grid; justify-items: center; gap: .6rem; padding: 3rem 1.5rem; border: 1px solid #cbd3f6; border-top: 3px solid var(--teal); border-radius: 18px; background: linear-gradient(145deg, #fff, #f7f8ff); text-align: center; }
+.practice-complete p { color: var(--muted); font-size: .85rem; }
+.practice-complete-icon { color: var(--teal); font-size: 2.4rem; }
+
+/* Repaso intensivo: cuadrícula con giro */
+.flip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1rem; }
+.flip-card { height: 300px; padding: 0; border: 0; background: none; color: var(--text); perspective: 1000px; }
+.flip-inner { position: relative; display: block; width: 100%; height: 300px; transition: transform .6s ease; transform-style: preserve-3d; }
+.flip-card.is-flipped .flip-inner { transform: rotateY(180deg); }
+.flip-face { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6rem; padding: 1.1rem; overflow: hidden; border: 1px solid #cbd3f6; border-top: 3px solid var(--primary); border-radius: 14px; background: linear-gradient(145deg, #fff, #f7f8ff); box-shadow: var(--shadow-raised); text-align: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.flip-text { display: block; max-width: 100%; font-family: 'Plus Jakarta Sans', sans-serif; line-height: 1.4; overflow-wrap: anywhere; }
+.flip-text.question { font-weight: 600; }
+.flip-text.answer { font-weight: 400; }
+.flip-text.size-l { font-size: 1rem; }
+.flip-text.size-m { font-size: .9rem; }
+.flip-text.size-s { font-size: .8rem; }
+.flip-text.size-xs { font-size: .72rem; line-height: 1.35; }
+.flip-card:hover .flip-front { border-color: #a7adf1; }
+.flip-card.is-seen .flip-front { border-top-color: var(--teal); }
+.flip-back { border-top-color: var(--teal); background: linear-gradient(145deg, #fff, var(--teal-soft)); transform: rotateY(180deg); }
+.flip-seen { color: var(--teal); font-size: .66rem; font-weight: 700; }
+.flip-timer { position: absolute; right: 0; bottom: 0; left: 0; height: 4px; background: #e2e8f0; }
+.flip-timer i { display: block; width: 100%; height: 100%; background: var(--teal); transform-origin: left; }
+.flip-card.is-flipped .flip-timer i { animation: flip-countdown 10s linear forwards; }
+@keyframes flip-countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (max-width: 760px) { .mode-grid { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .flip-inner { transition: none; } .mode-card { transition: none; } }

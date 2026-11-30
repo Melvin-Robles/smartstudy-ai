@@ -37,3 +37,8 @@ Si Karma no detecta Chrome en Windows, indicar la ruta existente de chrome.exe m
 El runner `test:core` ejecuta los mismos specs Jasmine de servicios y clases mediante Angular TestBed/HttpTestingController, Zone.js y esbuild ya incluidos en el lock de Angular. No instala dependencias nuevas, no usa un navegador ni prueba el render; excluye los tres tests `education-ui.browser.spec.ts`. Karma sigue siendo el runner de navegador. No sustituir ni contar sus pruebas como aprobadas sin ejecución real.
 
 Ver [informe Hito 6](../docs/plan/step-08a-adaptive-agent/hito-6-report.md) para evidencias y guía manual Windows.
+
+## Práctica de flashcards
+
+`/flashcards` es la vista de selección (documento, versión de flashcards y modo). "Repasa lo importante" vive en `/flashcards/important` y "Repaso intensivo" en `/flashcards/intensive` (una tarjeta girada a la vez, 10 s, progreso por tarjetas giradas). La biblioteca filtra por nombre sin distinguir mayúsculas ni acentos y una sesión vencida (401) devuelve a `/login`. Detalle en `../docs/change-log-practice-modes.md`; pruebas de lógica con `npm run test:core`.
+

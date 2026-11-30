@@ -12,3 +12,11 @@
 
 El estado de cada prueba es `PLANNED`; ninguna ha sido ejecutada en STEP 00.
 
+## Unificación (ADR-0003)
+
+| Requisito | Historia | Casos |
+|---|---|---|
+| FR-017/018/019 | US-007 | CP-04..CP-11, CP-13 |
+| FR-020 | US-008 | CP-01..CP-03 |
+| FR-021 | US-009 | CP-12 |
+| FR-022 | — | CP-14 (verificador) y revisión de `AGENTS.md`/skills |

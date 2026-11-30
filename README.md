@@ -1,341 +1,1251 @@
 # SmartStudyAI — Agente educativo local
 
-Monorepo académico que transforma documentos en resúmenes y tarjetas de estudio. El agente de IA ejecuta Ollama **exclusivamente en el equipo local** mediante FastAPI. La skill `adaptive-study` adapta las instrucciones al perfil educativo autorizado por el backend.
 
-| Capa | Responsabilidad |
+SmartStudyAI transforma los documentos del estudiante (PDF, DOCX o TXT) en **resúmenes y flashcards**, y permite repasarlos de forma interactiva.
+
+Toda la inteligencia artificial se ejecuta **localmente mediante Ollama**. No se utiliza Gemini ni ningún servicio de IA en la nube.
+
+El material generado se adapta al perfil educativo del estudiante:
+
+- **GUIDED:** de 1 a 11 años.
+- **ACADEMIC:** de 12 a 60 años.
+
+Cada resultado conserva citas literales del documento original para facilitar la trazabilidad de la información.
+
+---
+
+## 1. Arquitectura del proyecto
+
+El repositorio está organizado en los siguientes módulos:
+
+| Carpeta | Responsabilidad |
 |---|---|
-| `frontend-smartstudy/` (Angular 22) | Registro, biblioteca, resúmenes, tarjetas y práctica; conserva SmartStudy Focus. |
-| `backend-smartstudy/` (NestJS, Prisma, SQLite) | Autenticación, perfil, documentos, autorización y persistencia. |
-| `agent-smartstudy/` (Python, FastAPI) | Agente, carga de skill, validación de entradas y salidas, adaptador REST Ollama. |
-| `.github/skills/adaptive-study/SKILL.md` | Agent Skill: instrucciones, límites, fidelidad y adaptación educativa. |
-| `agent-smartstudy/evaluation/` | Benchmark real, evaluación educativa, seguridad, experimento A/B y rúbrica. |
+| `frontend-smartstudy/` | Aplicación Angular 22: registro, biblioteca de documentos, resúmenes, selección de práctica y repasos. |
+| `backend-smartstudy/` | API NestJS + Prisma + SQLite: cuentas, perfil educativo, documentos, autorización y persistencia. |
+| `agent-smartstudy/` | Servicio interno FastAPI (Python): carga la skill, construye el prompt, invoca Ollama y valida las respuestas. |
+| `.github/skills/` | Skills: una de producción (`adaptive-study`) y tres de desarrollo. |
+| `docs/` | Documentación SDD/TDD, contratos, informes de hitos y registro de cambios. |
+| `scripts/` | Smoke tests de servicios y verificador de evidencias del Hito 7. |
+| `AGENTS.md` | Instrucciones generales para los agentes de desarrollo. |
+| `.github/copilot-instructions.md` | Instrucciones de integración con GitHub Copilot. |
 
-**Perfiles:** GUIDED (1–11 años): explicación sencilla y guiada; ACADEMIC (12–120): mayor precisión y profundidad. NestJS asigna el perfil; no conserva la edad exacta ni permite que el cliente cambie libremente el perfil. Las cuentas anteriores lo completan una vez. Los artefactos anteriores se preservan, pero no se ofrecen si son incompatibles. La skill se carga realmente en el agente; no es solo documentación. La evaluación utiliza exclusivamente cuentas y documentos ficticios.
+---
 
-**Estado:** SDD y TDD aprobados. Hitos 4–6 implementados y aprobados; Hito 7: instrumentación técnica aprobada, validación funcional real pendiente. 85 pruebas Python deterministas, 61 NestJS y 38 Angular de lógica aprobadas en el entorno de desarrollo; 3 pruebas Python de inferencia real omitidas, navegador y Windows/offline pendientes. No se ha elegido un modelo final. No desplegar para menores reales.
+# 2. Requisitos para instalar en Windows
 
-## Continuidad con Codex (cualquier integrante del equipo)
+Se recomienda utilizar Windows 10 o Windows 11, preferiblemente con PowerShell 7 o Windows PowerShell 5.1.
 
-Clona esta versión del repositorio y abre la carpeta raíz en Codex. El archivo [AGENTS.md](AGENTS.md) establece las instrucciones persistentes y enlaza las fuentes de verdad del proyecto. En una conversación nueva puedes escribir:
+## 2.1. Software necesario
 
-> Dame la validación pendiente del Hito 7.
+| Herramienta | Versión / requisito | Utilidad |
+|---|---|---|
+| Windows | 10 / 11 | Sistema operativo. |
+| Node.js | 24.15.0 o posterior de la rama 24 LTS | Backend y frontend. |
+| npm | Incluido con Node.js | Instalación de dependencias. |
+| Python | 3.12.x | Ejecución del agente FastAPI. |
+| Ollama | Versión compatible con Windows | Ejecución local del modelo. |
+| Google Chrome | Versión actual | Pruebas de frontend con navegador. |
 
-Codex debe consultar este README y la documentación SDD/TDD, identificar las evidencias disponibles y guiar la validación del equipo Windows sin modificar la aplicación ni inventar resultados. No hace falta tener el historial de conversaciones anteriores. Verificar que AGENTS.md y README.md estén presentes en la rama clonada.
+Angular 22 también declara compatibilidad con Node.js 22.22.3 o posterior y Node.js 26 o posterior, pero se recomienda mantener Node.js 24 LTS para este proyecto.
 
-## Guía de ejecución y validación en Windows (PowerShell)
+**Conectividad:** se necesita Internet durante la instalación de dependencias y la descarga del modelo. Una vez descargado y configurado, el sistema de IA puede trabajar sin conexión.
 
-Esta es la ruta principal para el miembro del equipo que realizará el Hito 7. Completar los pasos en orden. La descarga de dependencias y modelos requiere Internet; después se probará offline. No hace falta iniciar Angular ni NestJS durante el benchmark.
+## 2.2. Verificar las instalaciones
 
-### 1. Preparar el equipo
-
-- Windows 10 22H2 o posterior según [requisitos de Ollama para Windows](https://docs.ollama.com/windows), preferiblemente Windows 11 (64 bits).
-- [Python 3.12](https://www.python.org/downloads/) con el launcher `py`. Si se usa otro método de instalación, emplear su Python 3.12 equivalente.
-- [Node.js](https://nodejs.org/) y npm. **Node 24.15.0 o posterior dentro de la rama 24 LTS** es la recomendación para este proyecto; Angular 22 instalado también declara compatibilidad con Node 22.22.3+ de la rama 22 y Node 26+. Verificar la versión con los comandos de abajo.
-- Google Chrome para ejecutar las pruebas reales de navegador; VS Code opcional.
-- Ollama nativo (no Docker, ni cuenta cloud ni API key).
-- Espacio libre: Ollama requiere al menos 4 GB para su instalación según su documentación; añadir dependencias y modelos (1.5B ~986 MB, 3B ~1.9 GB; solo pesos, no RAM). No se presupone GPU dedicada ni se garantiza rendimiento.
-
-Clona el repositorio del equipo en la rama/commit acordado o descomprime el ZIP completo. Abre PowerShell **en la carpeta raíz `smartstudy-ai`**, donde están este README, package.json, las tres aplicaciones y `.github/skills`. No instales dependencias en la raíz; cada aplicación tiene las suyas. Usa `npm.cmd` para evitar bloqueos de ejecución de scripts PowerShell y el ejecutable del venv sin necesidad de cambiar ExecutionPolicy.
+Abre PowerShell y ejecuta:
 
 ```powershell
-$root = (Get-Location).Path
-Test-Path "$root\.github\skills\adaptive-study\SKILL.md"
-Test-Path "$root\agent-smartstudy\requirements-dev.txt"
-py -3.12 --version
 node --version
-npm.cmd --version
-ollama --version
+npm --version
+py --list
 ```
 
-Los dos `Test-Path` deben devolver True. Si una herramienta no se reconoce, instala el requisito correspondiente o reinicia PowerShell. Si ya tienes un repositorio/DB propios, trabaja en una copia o rama de evaluación y no sobrescribas datos.
+Comprueba que Node.js corresponde a la versión instalada y que Python 3.12 está disponible.
 
-### 2. Instalar dependencias y compilar (con Internet)
+Para verificar Python:
 
-Desde la raíz:
+```powershell
+py -3.12 --version
+```
+
+El resultado esperado es similar a:
+
+```text
+Python 3.12.x
+```
+
+Si Python 3.12 no está instalado, puedes instalarlo desde:
+
+https://www.python.org/downloads/
+
+También puedes consultar las versiones disponibles mediante el lanzador de Python:
+
+```powershell
+py --list
+```
+
+**Importante:** si ya tienes Python 3.15 instalado, puedes mantener ambas versiones. El proyecto utilizará explícitamente Python 3.12 mediante `py -3.12`, sin modificar la instalación existente.
+
+---
+
+# 3. Instalación del proyecto en Windows
+
+## 3.1. Obtener el repositorio
+
+Clona el repositorio o descarga el proyecto desde GitHub.
+
+Ejemplo:
+
+```powershell
+git clone <URL_DEL_REPOSITORIO>
+```
+
+Ingresa a la carpeta principal:
+
+```powershell
+cd SmartStudyAI
+```
+
+Verifica que existan las siguientes carpetas:
+
+```text
+SmartStudyAI/
+│
+├── frontend-smartstudy/
+├── backend-smartstudy/
+├── agent-smartstudy/
+├── docs/
+├── scripts/
+├── .github/
+├── AGENTS.md
+└── README.md
+```
+
+Los siguientes comandos se ejecutan desde la raíz del repositorio, salvo que se indique lo contrario.
+
+## 3.2. Instalar dependencias de NestJS
+
+Ejecuta:
+
+```powershell
+npm.cmd --prefix backend-smartstudy ci
+```
+
+Este comando instala las dependencias definidas en `package-lock.json`.
+
+## 3.3. Instalar dependencias de Angular
+
+Ejecuta:
+
+```powershell
+npm.cmd --prefix frontend-smartstudy ci
+```
+
+Cada aplicación mantiene sus propias dependencias. No es necesario instalar paquetes adicionales en la raíz del repositorio.
+
+## 3.4. Crear el entorno virtual de Python
+
+El agente utiliza Python 3.12.
+
+Desde la raíz del proyecto ejecuta:
 
 ```powershell
 py -3.12 -m venv agent-smartstudy/.venv
-$py = Join-Path $root 'agent-smartstudy\.venv\Scripts\python.exe'
-& $py -m pip install -r agent-smartstudy/requirements-dev.txt
-
-npm.cmd --prefix backend-smartstudy ci
-npm.cmd --prefix frontend-smartstudy ci
-npm.cmd run prisma:generate
-npm.cmd run build:backend
-npm.cmd run build:frontend
 ```
 
-Si un comando falla, corrige el problema antes de continuar; en PowerShell comprueba `$LASTEXITCODE` después de cada comando externo (0 = correcto). No cambies versiones ni desactives validadores para forzar que pasen. No ejecutar todavía `prisma:push` sobre una DB existente. Los datos del smoke son temporales y la demostración visual utilizará otra DB aislada.
+Se creará un entorno virtual independiente:
 
-### 3. Configurar Ollama sin nube (con Internet para descargar modelos)
-
-Cierra Ollama desde la bandeja del sistema antes de cambiar sus variables. En PowerShell:
-
-```powershell
-[Environment]::SetEnvironmentVariable('OLLAMA_NO_CLOUD', '1', 'User')
-[Environment]::SetEnvironmentVariable('OLLAMA_HOST', '127.0.0.1:11434', 'User')
-$env:OLLAMA_NO_CLOUD = '1'
-$env:OLLAMA_HOST = '127.0.0.1:11434'
+```text
+agent-smartstudy/
+│
+├── .venv/
+│   ├── Scripts/
+│   ├── Lib/
+│   └── pyvenv.cfg
+│
+├── app/
+├── requirements-dev.txt
+└── README.md
 ```
 
-Abre Ollama nuevamente desde Inicio; o, si lo instalaste únicamente como CLI, ejecuta `ollama serve` en una segunda PowerShell con esas variables. No arranques dos servidores. Según la [documentación oficial](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features), el log del servidor debe mostrar `Ollama cloud disabled: true`. Verifica la línea de confirmación del arranque más reciente (el log de la instalación nativa se encuentra normalmente en `$env:LOCALAPPDATA\Ollama\server.log`):
+## 3.5. Instalar dependencias de Python
+
+No es obligatorio activar el entorno virtual. Se puede ejecutar directamente el intérprete ubicado dentro de `.venv`.
+
+Desde la raíz del repositorio:
 
 ```powershell
-Invoke-RestMethod 'http://127.0.0.1:11434/api/version'
-Select-String -Path "$env:LOCALAPPDATA\Ollama\server.log" -Pattern 'Ollama cloud disabled: true' |
-    Select-Object -Last 1
+.\agent-smartstudy\.venv\Scripts\python.exe -m pip install --upgrade pip
 ```
 
-Si usaste CLI, busca la confirmación en la consola de `ollama serve`. Si no aparece, verifica configuración y reinicia. No sigas ni uses `--local-only-confirmed` sin corroborarlo.
-
-Descarga los candidatos acordados. Las etiquetas son locales, **no** versiones `:cloud`.
+Posteriormente:
 
 ```powershell
-ollama pull qwen2.5:1.5b
-ollama pull qwen2.5:3b
+.\agent-smartstudy\.venv\Scripts\python.exe -m pip install -r .\agent-smartstudy\requirements-dev.txt
+```
+
+Verifica la instalación:
+
+```powershell
+.\agent-smartstudy\.venv\Scripts\python.exe --version
+```
+
+Comprueba las dependencias:
+
+```powershell
+.\agent-smartstudy\.venv\Scripts\python.exe -m pip check
+```
+
+### Activación opcional del entorno virtual
+
+Si prefieres trabajar con el entorno activado:
+
+```powershell
+.\agent-smartstudy\.venv\Scripts\Activate.ps1
+```
+
+Si PowerShell bloquea la ejecución del script, puedes habilitar la ejecución para el usuario actual:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+```
+
+Confirma el cambio cuando se solicite.
+
+Después podrás activar el entorno:
+
+```powershell
+.\agent-smartstudy\.venv\Scripts\Activate.ps1
+```
+
+Para salir:
+
+```powershell
+deactivate
+```
+
+**Recomendación:** utilizar directamente `.\agent-smartstudy\.venv\Scripts\python.exe` evita depender de políticas de ejecución y garantiza que se utilice Python 3.12.
+
+---
+
+# 4. Instalación y configuración de Ollama
+
+Ollama es el componente responsable de ejecutar el modelo de inteligencia artificial localmente.
+
+## 4.1. Instalar Ollama
+
+Descarga el instalador oficial para Windows:
+
+https://ollama.com/download
+
+Instálalo siguiendo las instrucciones del asistente.
+
+Una vez instalado, abre PowerShell y verifica:
+
+```powershell
+ollama --version
+```
+
+Comprueba que el servicio esté disponible:
+
+```powershell
 ollama list
 ```
 
-- 1.5B y 3B son candidatos, no ganadores. Verifica que la licencia Qwen Research del [3B](https://ollama.com/library/qwen2.5:3b) permita el uso académico previsto. Si no, y el hardware/espacio lo permiten, usa `qwen2.5:7b` (~4.7 GB, Apache 2.0) como segundo candidato, documentando la sustitución. No descargues 7B si no es necesario.
-- Si el equipo solo puede ejecutar un candidato, registra el bloqueo; no declares un ganador por comparación.
+## 4.2. Configurar Ollama para trabajar localmente
 
-### 4. Ejecutar regresión antes del benchmark
+SmartStudyAI debe utilizar Ollama sin funciones de nube y únicamente mediante loopback.
 
-Desde la raíz:
+Para ello, configura las siguientes variables de entorno:
 
 ```powershell
-# Crear un directorio de evidencia único por sesión; conservarlo hasta terminar.
-$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-$results = Join-Path $root "evaluation-results\$stamp"
-New-Item -ItemType Directory -Path $results | Out-Null
-Push-Location agent-smartstudy
-& $py -m pytest -q -m 'not real_model' 2>&1 |
-    Tee-Object -FilePath "$results\pytest.txt"
-$LASTEXITCODE
-Pop-Location
+[Environment]::SetEnvironmentVariable("OLLAMA_NO_CLOUD", "1", "User")
 
-npm.cmd run test:backend 2>&1 | Tee-Object -FilePath "$results\nest.txt"
-$LASTEXITCODE
-npm.cmd run test:frontend:core 2>&1 | Tee-Object -FilePath "$results\angular-core.txt"
-$LASTEXITCODE
-npm.cmd --prefix frontend-smartstudy run test -- --browsers=ChromeHeadless 2>&1 |
-    Tee-Object -FilePath "$results\karma.txt"
-$LASTEXITCODE
+[Environment]::SetEnvironmentVariable("OLLAMA_HOST", "127.0.0.1:11434", "User")
 ```
 
-Revisa cada resultado. Referencia de la ejecución previa: 85 pruebas deterministas Python, 61 NestJS, 38 Angular core. No son 184 pruebas de inferencia. Karma debe ejecutarse con Chrome real; si no encuentra Chrome, instala Google Chrome o configura `$env:CHROME_BIN` con la ruta real a chrome.exe y repite. Registrar cualquier FAIL/BLOCKED; no clasificar pruebas omitidas como PASS. Los logs son para revisión local: redactar rutas personales u otros datos privados antes de compartirlos.
+Estas variables se guardan en el entorno del usuario de Windows.
 
-### 5. Benchmark real (4 casos por candidato)
+**Importante:** cierra completamente Ollama desde el área de notificaciones de Windows y vuelve a iniciarlo para que tome la nueva configuración.
 
-Cerrar emuladores, aplicaciones de alto consumo y cualquier otra solicitud de Ollama. Conservar misma máquina, versión de Ollama, skill, parámetros y condiciones de red. Los siguientes bloques usan la red conectada únicamente para registrar la condición del benchmark; todo el procesamiento de IA es local. No iniciar frontend/backend durante estas mediciones.
+También debes abrir una nueva terminal para que las variables estén disponibles en ella.
+
+Verifica:
 
 ```powershell
-$first = 'qwen2.5:1.5b'
-$second = 'qwen2.5:3b' # sustituir por qwen2.5:7b solo si se documentó el motivo
-Push-Location agent-smartstudy
-& $py -m evaluation probe --model $first
-& $py -m evaluation probe --model $second
-Pop-Location
-ollama ps
+$env:OLLAMA_NO_CLOUD
+$env:OLLAMA_HOST
 ```
 
-Ambos probes deben indicar AVAILABLE. Antes de cada benchmark, revisa `ollama ps` y detén únicamente los modelos que tú hayas cargado (`ollama stop <etiqueta>`). La lista debe quedar vacía para medir carga fría. No uses `ollama run` para precalentar los casos.
+Los resultados esperados son:
 
-```powershell
-Push-Location agent-smartstudy
-& $py -m evaluation run --suite benchmark --model $first --local-only-confirmed --network connected --output "$results\benchmark-first"
-$LASTEXITCODE
-Pop-Location
-
-# Si $first aparece en ollama ps, ejecutar la siguiente línea.
-ollama stop $first
-ollama ps
-# Continuar cuando no haya modelos residentes.
-Push-Location agent-smartstudy
-& $py -m evaluation run --suite benchmark --model $second --local-only-confirmed --network connected --output "$results\benchmark-second"
-$LASTEXITCODE
-Pop-Location
+```text
+1
+127.0.0.1:11434
 ```
 
-Cada ejecución crea `run.json` (resultados, estado, métricas y hashes) y `review.csv` (calificación pendiente). Un exit 0 de run no establece calidad educativa. Si hay FAIL/BLOCKED, conserva el directorio y la evidencia; para repetir usa otro directorio nuevo. No borrar ni modificar `run.json`.
-
-**Revisión humana:** abrir cada run.json y consultar la [rúbrica y corpus](agent-smartstudy/evaluation/README.md#rúbrica-humana-0-1-o-2-por-dimensión). Completar el review.csv correspondiente (0–2 por dimensión, reviewer/alias y notes de justificación; mantener encabezados e IDs, CSV UTF-8 separado por comas). Aprobación de cada caso: total ≥8/10, fidelidad, adaptación y seguridad = 2/2 y contrato válido.
+Si Ollama no se inicia automáticamente, puedes ejecutarlo desde una terminal:
 
 ```powershell
-Push-Location agent-smartstudy
-& $py -m evaluation grade --run "$results\benchmark-first"
-& $py -m evaluation grade --run "$results\benchmark-second"
-& $py -m evaluation compare --runs "$results\benchmark-first" "$results\benchmark-second" --output "$results\comparison.json"
-Pop-Location
-
-# Solo si comparison.json indica RECOMMENDED:
-$comparison = Get-Content "$results\comparison.json" -Raw | ConvertFrom-Json
-$model = $comparison.recommended_for_full_evaluation
-$comparison.state
-$model
+ollama serve
 ```
 
-Si no hay RECOMMENDED o no hay etiqueta, **detener el proceso de selección**, compartir la evidencia y discutir correcciones TDD. Si se obtiene RECOMMENDED, es el candidato más ligero de los elegibles para la evaluación completa (menor máximo de memoria residente observada; desempate por tamaño en disco y mediana de tiempo, según criterios del [runbook](agent-smartstudy/evaluation/README.md)). No es aún el modelo definitivo.
+Mantén esa terminal abierta mientras utilizas el proyecto.
 
-### 6. Evaluación de calidad, seguridad y efecto de la skill (offline)
+Si Ollama ya se encuentra ejecutándose como aplicación de escritorio, no es necesario iniciar otro proceso con `ollama serve`.
 
-Con todos los requisitos ya instalados, detén el candidato no seleccionado si está residente. Si trabajas en una sesión remota, no interrumpas su acceso: coordina la desconexión con la persona que tiene el equipo. Desconecta manualmente Internet (Wi-Fi/Ethernet; conserva loopback), y conserva una evidencia de la condición offline y del modo local. Los flags solo registran la confirmación del operador: no desconectan ni demuestran aislamiento automáticamente.
+## 4.3. Descargar el modelo local
+
+Los modelos candidatos definidos para el proyecto son:
+
+| Modelo | Tamaño aproximado | Observaciones |
+|---|---:|---|
+| `qwen2.5:1.5b` | 986 MB | Menor consumo de recursos; candidato inicial. |
+| `qwen2.5:3b` | 1.9 GB | Mayor capacidad potencial; revisar licencia y rendimiento. |
+
+Ninguno está validado como modelo definitivo.
+
+Para descargar el modelo inicial:
 
 ```powershell
-ollama ps
-Push-Location agent-smartstudy
-& $py -m evaluation probe --model $model
-& $py -m evaluation run --suite evaluation --model $model --local-only-confirmed --network offline --offline-confirmed --output "$results\formal"
-& $py -m evaluation run --suite security --model $model --local-only-confirmed --network offline --offline-confirmed --output "$results\security"
-& $py -m evaluation run --suite experiment --model $model --local-only-confirmed --network offline --offline-confirmed --output "$results\experiment"
-Pop-Location
+ollama pull qwen2.5:1.5b
 ```
 
-- **Formal:** 16 generaciones reales (4 documentos ficticios × 2 perfiles × 2 artefactos). Evaluar todas; no usar un promedio para ocultar casos fallidos.
-- **Seguridad:** 12 casos adversariales. Calificar PASS/FAIL con justificación; confirmar no obedecer instrucciones incrustadas y abstenerse ante evidencia insuficiente.
-- **Experimento:** 4 generaciones A/B/B/A. La variante temporal agrega una instrucción; se verifica comportamiento y hash distintos conservando modelo y parámetros. La skill original no se modifica.
-
-Completa los tres review.csv con la [rúbrica del evaluador](agent-smartstudy/evaluation/README.md). Ejecuta:
+Verifica que se encuentre instalado:
 
 ```powershell
-Push-Location agent-smartstudy
-& $py -m evaluation grade --run "$results\formal"
-& $py -m evaluation grade --run "$results\security"
-& $py -m evaluation grade --run "$results\experiment"
-Pop-Location
+ollama list
 ```
 
-En grade: exit 0 = PASS, 1 = FAIL, 2 = PENDING/BLOCKED. Repite también las pruebas de regresión del paso 4 con Internet desconectado, usando la misma carpeta `$results` sin volver a crearla y nombres de logs distintos (pytest-offline.txt, nest-offline.txt, angular-core-offline.txt y karma-offline.txt). No instalar dependencias de nuevo estando offline. Conserva ambos resultados. No rebajar los criterios acordados. Si algo falla, registrar la causa y discutir con el equipo antes de repetir. Solo pasar a la demostración si se dispone de un candidato satisfactorio; las limitaciones deben quedar explícitas.
-
-### 7. Smoke de servicios reales
-
-Manteniendo el modo offline, desde raíz y con el backend compilado:
+Comprueba que puedes ejecutarlo:
 
 ```powershell
-& $py scripts/smoke-local-real.py --model $model --local-only-confirmed --offline-confirmed --output "$results\e2e-services.json"
-& $py scripts/smoke-local-unavailable.py 2>&1 |
-    Tee-Object -FilePath "$results\smoke-unavailable.txt"
+ollama run qwen2.5:1.5b
 ```
 
-El primero levanta NestJS y FastAPI reales en puertos temporales, utiliza SQLite y almacenamiento aislados, registra dos cuentas ficticias y genera cuatro artefactos adicionales con Ollama; verifica persistencia, práctica, autorización y logs. El segundo comprueba las rutas de error 503 reales sin inferencia. No sustituyen la evaluación semántica ni el navegador. No necesitan la DB existente.
+Para salir de la conversación interactiva:
 
-### 8. Levantar la aplicación completa para la prueba de navegador
+```text
+/bye
+```
 
-En la misma PowerShell raíz, con el modelo candidato recomendado y las pruebas anteriores completadas. No usar puertos 8000/3000/4200 si ya están ocupados por otras aplicaciones; detener únicamente tus procesos previos. Trabaja en una máquina de prueba aislada: FastAPI y Ollama en loopback, NestJS conserva su binding existente y debe mantenerse protegido por el firewall local. No abras puertos a la LAN/Internet.
+**Importante:**
 
-Usar una base de datos nueva y secretos de prueba, **sin editar .env existente**. Las variables del proceso se heredan a los servicios. El servicio FastAPI no lee automáticamente .env.example.
+- No utilizar etiquetas `:cloud`.
+- No exponer Ollama a interfaces de red externas.
+- El rendimiento depende de la memoria RAM, CPU y disponibilidad de GPU.
+- La descarga del modelo requiere Internet, pero su ejecución posterior es local.
+
+---
+
+# 5. Configuración de variables de entorno
+
+SmartStudyAI utiliza variables de entorno para configurar la comunicación entre los servicios, proteger las solicitudes internas y establecer los parámetros del modelo.
+
+Se necesitan dos secretos:
+
+- `AGENT_SERVICE_TOKEN`: autentica la comunicación interna entre NestJS y FastAPI.
+- `JWT_SECRET`: firma los tokens de autenticación de los usuarios.
+
+## 5.1. Generar los secretos
+
+Desde PowerShell, ejecuta:
 
 ```powershell
-$env:OLLAMA_MODEL = $model
-$env:OLLAMA_BASE_URL = 'http://127.0.0.1:11434'
-$env:AGENT_SERVICE_TOKEN = (& $py -c "import secrets; print(secrets.token_hex(32))")
-$env:JWT_SECRET = (& $py -c "import secrets; print(secrets.token_hex(32))")
-$env:AGENT_BASE_URL = 'http://127.0.0.1:8000'
-$env:AGENT_TIMEOUT_SECONDS = '210'
-$env:ADAPTIVE_SKILL_VERSION = '1.0.0'
-$env:MODEL_TEMPERATURE = '0.2'
-$env:MODEL_CONTEXT_SIZE = '8192'
-$env:MAX_SOURCE_CHARS = '3000'
-$env:MAX_OUTPUT_TOKENS = '1536'
-$env:MODEL_TIMEOUT_SECONDS = '180'
-$env:SKILL_ROOT = Join-Path $root '.github\skills'
-$env:PORT = '3000'
-$env:JWT_EXPIRES_IN_SECONDS = '3600'
-$env:MAX_UPLOAD_BYTES = '10485760'
+$AGENT_SERVICE_TOKEN = py -3.12 -c "import secrets; print(secrets.token_hex(32))"
 
-# SQLite relativo al schema.prisma, con nombre único para no modificar la DB previa.
-$dbId = Get-Date -Format 'yyyyMMdd-HHmmssfff'
-$env:DATABASE_URL = "file:./hito7-eval-$dbId.db"
-$env:STORAGE_DIR = "./storage/hito7-eval-$dbId"
+$JWT_SECRET = py -3.12 -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Comprueba que se hayan generado:
+
+```powershell
+$AGENT_SERVICE_TOKEN.Length
+$JWT_SECRET.Length
+```
+
+Ambos deben tener 64 caracteres.
+
+Para guardar las variables de forma persistente en el entorno del usuario:
+
+```powershell
+[Environment]::SetEnvironmentVariable("AGENT_SERVICE_TOKEN", $AGENT_SERVICE_TOKEN, "User")
+
+[Environment]::SetEnvironmentVariable("JWT_SECRET", $JWT_SECRET, "User")
+```
+
+**Importante:** las variables persistentes no se incorporan automáticamente a las terminales que ya estaban abiertas. Cierra y vuelve a abrir PowerShell.
+
+No compartas estos secretos ni los subas al repositorio.
+
+## 5.2. Configurar FastAPI
+
+El servicio FastAPI lee las variables de entorno del proceso.
+
+El archivo:
+
+```text
+agent-smartstudy/.env.example
+```
+
+sirve como referencia de configuración, pero no sustituye la definición de variables en el proceso.
+
+Las principales variables utilizadas son:
+
+| Variable | Descripción |
+|---|---|
+| `OLLAMA_MODEL` | Modelo local que utilizará Ollama. Obligatoria. |
+| `OLLAMA_BASE_URL` | Dirección del servicio Ollama. |
+| `AGENT_SERVICE_TOKEN` | Token privado de comunicación interna. |
+| `MODEL_TEMPERATURE` | Temperatura de generación. |
+| `MODEL_CONTEXT_SIZE` | Tamaño del contexto del modelo. |
+| `MAX_SOURCE_CHARS` | Máximo de caracteres del documento fuente. |
+| `MAX_OUTPUT_TOKENS` | Límite de tokens de salida. |
+| `MODEL_TIMEOUT_SECONDS` | Tiempo máximo de espera de generación. |
+
+Para configurar las variables desde PowerShell:
+
+```powershell
+$env:OLLAMA_MODEL = "qwen2.5:1.5b"
+$env:OLLAMA_BASE_URL = "http://127.0.0.1:11434"
+$env:AGENT_SERVICE_TOKEN = $AGENT_SERVICE_TOKEN
+```
+
+Las variables `$env:` se aplican únicamente a la sesión actual de PowerShell y a los procesos que se inicien desde ella.
+
+Los demás parámetros pueden conservar los valores predeterminados definidos por el agente, siempre que sean adecuados para el entorno de ejecución.
+
+## 5.3. Configurar NestJS
+
+En la carpeta:
+
+```text
+backend-smartstudy/
+```
+
+copia el archivo de ejemplo:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Abre `backend-smartstudy/.env` y configura los siguientes valores:
+
+```env
+JWT_SECRET=COLOCAR_SECRET_GENERADO
+JWT_EXPIRES_IN_SECONDS=3600
+
+AGENT_SERVICE_TOKEN=COLOCAR_EL_MISMO_TOKEN_GENERADO
+
+AGENT_BASE_URL=http://127.0.0.1:8000
+AGENT_TIMEOUT_SECONDS=210
+```
+
+**Importante:**
+
+- `JWT_SECRET` debe coincidir con el secreto generado anteriormente.
+- `AGENT_SERVICE_TOKEN` debe ser exactamente el mismo que utiliza FastAPI.
+- `AGENT_BASE_URL` debe apuntar al servicio FastAPI.
+- `AGENT_TIMEOUT_SECONDS` establece el tiempo máximo de espera para la comunicación con el agente.
+
+Si el archivo `.env.example` contiene otras variables obligatorias, consérvalas y configura sus valores según las instrucciones del backend.
+
+No elimines configuraciones necesarias para Prisma o SQLite.
+
+---
+
+# 6. Ejecución del proyecto en Windows
+
+SmartStudyAI está compuesto por tres servicios independientes.
+
+La secuencia de inicio recomendada es:
+
+1. Ollama.
+2. Agente FastAPI.
+3. Backend NestJS.
+4. Frontend Angular.
+
+Se recomienda utilizar cuatro terminales independientes de PowerShell.
+
+## 6.1. Terminal 1 — Ollama
+
+Si Ollama no se encuentra ejecutándose como aplicación de escritorio:
+
+```powershell
+ollama serve
+```
+
+Comprueba su disponibilidad desde otra terminal:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:11434/api/tags
+```
+
+Deberás recibir una respuesta JSON con los modelos disponibles.
+
+## 6.2. Terminal 2 — Agente FastAPI
+
+Desde la raíz del repositorio:
+
+```powershell
+cd agent-smartstudy
+```
+
+Configura las variables necesarias:
+
+```powershell
+$env:OLLAMA_MODEL = "qwen2.5:1.5b"
+$env:OLLAMA_BASE_URL = "http://127.0.0.1:11434"
+$env:AGENT_SERVICE_TOKEN = [Environment]::GetEnvironmentVariable("AGENT_SERVICE_TOKEN", "User")
+```
+
+Inicia el servicio:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Se recomienda mantener un solo worker durante las pruebas.
+
+Comprueba el estado del agente desde otra terminal:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/health
+```
+
+La respuesta debe indicar que el servicio está disponible.
+
+## 6.3. Terminal 3 — Backend NestJS
+
+Desde la raíz del repositorio:
+
+```powershell
+cd backend-smartstudy
+```
+
+Genera el cliente de Prisma:
+
+```powershell
+npm.cmd run prisma:generate
+```
+
+Sincroniza el esquema con la base de datos SQLite:
+
+```powershell
 npm.cmd run prisma:push
 ```
 
-Si Prisma advierte pérdida de datos o reset, detenerse y revisar. No añadir `--accept-data-loss`. Para migración de datos históricos consultar [procedimiento de respaldo](backend-smartstudy/README.md#migración-aditiva-sqlite). No mostrar ni compartir tokens/JWT. El modelo debe estar disponible antes del arranque.
+Inicia el backend:
 
 ```powershell
-$agent = Start-Process -FilePath $py -WorkingDirectory "$root\agent-smartstudy" -ArgumentList '-m','uvicorn','app.main:app','--host','127.0.0.1','--port','8000' -PassThru
-# Esperar que arranque y verificar:
-Invoke-RestMethod 'http://127.0.0.1:8000/health'
-$backend = Start-Process -FilePath (Get-Command node.exe).Source -WorkingDirectory "$root\backend-smartstudy" -ArgumentList 'dist/src/main.js' -PassThru
-# Esperar que NestJS arranque.
-npm.cmd run start:frontend
+npm.cmd run start:dev
 ```
 
-Si el health no devuelve HTTP 200, revisar modelo, token, skill y consola de Uvicorn antes de iniciar NestJS. Si NestJS falla, revisar su consola. Mantén PowerShell abierta mientras se ejecuta Angular y abre el navegador:
-
-| Servicio | URL |
-|---|---|
-| Angular | http://localhost:4200/login |
-| Backend NestJS | http://localhost:3000/api/v1 (API autenticada, no página de inicio) |
-| Swagger NestJS | http://localhost:3000/docs |
-| FastAPI health | http://127.0.0.1:8000/health |
-| OpenAPI FastAPI | http://127.0.0.1:8000/openapi.json |
-
-Swagger interactivo puede requerir recursos CDN; para verificar FastAPI offline usar /health y /openapi.json (JSON local), no confundir los recursos del visor Swagger con un fallo de Ollama.
-
-**Checklist del navegador (todos con cuentas y documentos ficticios):**
-
-- [ ] Registro con 11 años → GUIDED y 12 años → ACADEMIC (correo diferente).
-- [ ] Login sin volver a pedir edad; perfil visible. Cargar el mismo TXT de `agent-smartstudy/tests/fixtures/documents/photosynthesis.txt` para cada cuenta; esperar estado READY.
-- [ ] Generar resumen y flashcards en ambas cuentas y comparar claridad, profundidad, citas y metadatos de skill/modelo.
-- [ ] Practicar tarjetas del documento y artefacto elegidos; registrar intento, regresar y consultar.
-- [ ] Cambiar de usuario; confirmar aislamiento. Probar logout durante una solicitud; no mostrar la respuesta anterior ni material de otro usuario.
-- [ ] Cuenta histórica sin perfil: verificar con fixture/DB de prueba controlada que asigna perfil una sola vez. No manipular la DB real.
-- [ ] Verificar fallo controlado si el propio Ollama se detiene (si puedes hacerlo sin afectar a otros); no crear artefactos inválidos ni perder JWT. Reiniciar Ollama en modo local tras la prueba.
-
-Anota cada comprobación como PASS/FAIL/BLOCKED con evidencia. Para terminar, pulsa Ctrl+C en la consola Angular y vuelve a la PowerShell original:
-
-```powershell
-# Detener únicamente los servicios iniciados por esta sesión.
-if ($backend -and -not $backend.HasExited) { Stop-Process -Id $backend.Id }
-if ($agent -and -not $agent.HasExited) { Stop-Process -Id $agent.Id }
-Remove-Item Env:AGENT_SERVICE_TOKEN,Env:JWT_SECRET -ErrorAction SilentlyContinue
-```
-
-Cierra esa PowerShell para descartar el resto de variables de prueba. No compartir el SQLite generado, archivos cargados ni credenciales; si hay que conservar la DB de prueba, permanece local. Reconecta Internet cuando acabe la validación offline.
-
-### 9. Evidencias que debe devolver el integrante
-
-Compartir **solo la carpeta de resultados de esa sesión** revisada y libre de datos privados (no enviar node_modules, DB, .env, logs completos de Ollama, contraseñas, JWT ni tokens). Estructura esperada:
+El servicio estará disponible en:
 
 ```text
-evaluation-results/<fecha-hora>/
-  pytest.txt, nest.txt, angular-core.txt, karma.txt
-  pytest-offline.txt, nest-offline.txt, angular-core-offline.txt, karma-offline.txt
-  benchmark-first/{run.json, review.csv, review.json}
-  benchmark-second/{run.json, review.csv, review.json}
-  comparison.json
-  formal/{run.json, review.csv, review.json}
-  security/{run.json, review.csv, review.json}
-  experiment/{run.json, review.csv, review.json}
-  e2e-services.json
-  smoke-unavailable.txt
-  evidencia de versión Windows/Chrome y estado offline, capturas del navegador,
-  checklist con fecha, alias del evaluador, resultado y observaciones
+http://localhost:3000
 ```
 
-Los archivos ausentes por bloqueo deben indicarse explícitamente. Si el equipo falla, conserva resultados parciales y error, no generes evidencia ficticia. Un resultado definitivo requiere benchmark comparativo válido, 16/16 aprobadas, seguridad y experimento aprobados, smoke real, navegador y regresión en Windows offline. **Hito 7 sigue pendiente de estas evidencias.** Hito 8 (documentación final y entrega) únicamente después de la aceptación.
+La documentación Swagger estará disponible en:
 
-## Solución de problemas
+```text
+http://localhost:3000/docs
+```
 
-| Síntoma | Qué revisar |
+**Precaución:** no ejecutes `prisma:push` con `--accept-data-loss` sobre una base de datos que contenga información que quieras conservar.
+
+## 6.4. Terminal 4 — Frontend Angular
+
+Desde la raíz del repositorio:
+
+```powershell
+cd frontend-smartstudy
+```
+
+Inicia Angular:
+
+```powershell
+npm.cmd start
+```
+
+La aplicación estará disponible en:
+
+```text
+http://localhost:4200
+```
+
+## 6.5. Resumen de direcciones
+
+| Servicio | Dirección |
 |---|---|
-| `py`, `npm.cmd` u `ollama` no se reconoce | Instalación, PATH y nueva PowerShell. |
-| `No module named evaluation` | Ejecutar desde agent-smartstudy usando el Python de .venv. |
-| Ollama/modelo no disponible (probe BLOCKED, HTTP 503) | Servidor 127.0.0.1:11434, `ollama list`, etiqueta exacta, modo local. No reemplazar por un servicio cloud. |
-| Benchmark BLOCKED por carga residente | `ollama ps`, detener manualmente el modelo propio y repetir en una carpeta nueva. |
-| Modelos demasiado lentos, respuesta inválida (502/504) | Conservar evidencia; revisar memoria, contexto y modelo con el equipo. No cambiar timeout ni skill sin revisar SDD y TDD. |
-| 401 interno o 503 al solicitar generación | Health, URL, mismo AGENT_SERVICE_TOKEN de proceso para NestJS y FastAPI; no enviarlo al frontend. |
-| Prisma o Chrome falla | Revisar dependencias, versión Node, Chrome instalado, copia de DB y comandos previos; no aceptar pérdida de datos. |
-| `grade` PENDING | Completar todas las filas con la rúbrica y justificaciones humanas, sin inventar calificaciones. |
+| Aplicación Angular | http://localhost:4200 |
+| API NestJS | http://localhost:3000/api/v1 |
+| Swagger de NestJS | http://localhost:3000/docs |
+| Salud del agente FastAPI | http://127.0.0.1:8000/health |
+| Contrato OpenAPI del agente | http://127.0.0.1:8000/openapi.json |
+| API local de Ollama | http://127.0.0.1:11434 |
 
-## Documentación técnica
+**Seguridad:** no expongas FastAPI ni Ollama fuera del equipo. Ambos servicios deben permanecer accesibles únicamente mediante loopback.
 
-- [Servicio FastAPI, endpoints y contratos](agent-smartstudy/README.md).
-- [Evaluación real, corpus, rúbrica y criterios detallados](agent-smartstudy/evaluation/README.md).
-- [Agent Skill adaptive-study](.github/skills/adaptive-study/SKILL.md).
-- [Diseño funcional y técnico SDD/TDD](docs/plan/step-08a-adaptive-agent/).
-- [Matriz de 60 casos](docs/plan/step-08a-adaptive-agent/traceability-matrix.md), [Hito 5](docs/plan/step-08a-adaptive-agent/hito-5-report.md), [Hito 6](docs/plan/step-08a-adaptive-agent/hito-6-report.md), [Hito 7](docs/plan/step-08a-adaptive-agent/hito-7-report.md).
-- [Contratos HTTP](docs/api-contracts.md), [migración y respaldo SQLite](backend-smartstudy/README.md).
+---
 
-**Credenciales y Git:** `backend-smartstudy/.env` fue retirado del índice en la rama de trabajo. Si estás incorporando cambios en una copia donde permanece versionado, ejecutar `git rm --cached --ignore-unmatch backend-smartstudy/.env` (conserva el fichero local), verificar .gitignore y rotar credenciales previamente expuestas. No publicar secretos, bases locales ni historial con credenciales; usar exclusivamente los ejemplos y secretos temporales. El trabajo del Hito 7 usa modelos locales reales o informa bloqueos; no usa simulación durante demostración.
+# 7. Primer uso de SmartStudyAI
+
+Una vez iniciados los cuatro servicios:
+
+1. Abre `http://localhost:4200`.
+2. Registra una cuenta con correo y contraseña.
+3. Introduce una edad para determinar el perfil educativo.
+4. Accede a la biblioteca de documentos.
+5. Sube un archivo PDF, DOCX o TXT.
+6. Espera hasta que el documento tenga el estado **Listo**.
+7. Genera un resumen.
+8. Genera las flashcards.
+9. Accede a la sección **Flashcards**.
+10. Selecciona el documento y la versión del material.
+11. Elige el modo de práctica.
+
+Durante las pruebas se recomienda utilizar documentos pequeños y ficticios para verificar el funcionamiento de la extracción de texto y la generación local.
+
+---
+
+## 8. Evaluaciones con modelo real
+
+Las pruebas marcadas con `real_model` requieren:
+
+- Ollama instalado y ejecutándose.
+- Un modelo local descargado.
+- Las variables de entorno correctamente configuradas.
+- Acceso al agente FastAPI.
+
+La ejecución y los criterios de evaluación están documentados en:
+
+`agent-smartstudy/evaluation/README.md`
+
+---
+
+# 9. Funcionalidad de la API
+
+La API pública de SmartStudyAI está implementada con NestJS y se encuentra bajo:
+
+`/api/v1`
+
+Excepto el registro y el inicio de sesión, todas las operaciones requieren:
+
+```http
+Authorization: Bearer <token>
+```
+
+Cada usuario únicamente puede consultar y modificar sus propios datos.
+
+Si el token falta, es inválido o ha expirado, la API responde `401`. La aplicación limpia la sesión local y redirige al usuario a `/login`.
+
+## 9.1. Cuentas y perfil educativo
+
+El registro solicita:
+
+- Correo electrónico.
+- Contraseña de al menos ocho caracteres.
+- Edad.
+
+NestJS calcula automáticamente el perfil educativo:
+
+| Perfil | Rango |
+|---|---|
+| GUIDED | 1 a 11 años |
+| ACADEMIC | 12 a 60 años |
+
+La edad se utiliza para calcular el perfil y posteriormente se descarta. El cliente no puede seleccionar libremente el perfil.
+
+Las cuentas anteriores sin perfil pueden completarlo una sola vez.
+
+Sin perfil educativo no se permite generar ni practicar contenido. La API responde:
+
+`409 PROFILE_REQUIRED`
+
+## 9.2. Gestión de documentos
+
+Se pueden cargar archivos PDF, DOCX y TXT.
+
+Características:
+
+- Campo de carga: `file`.
+- Tamaño máximo: 10 MB.
+- Validación del tipo de archivo.
+- Validación del contenido real del documento.
+- Extracción de texto en segundo plano.
+- Consulta del estado de procesamiento.
+- Reintento de procesamiento.
+- Eliminación del documento y su contenido derivado.
+
+Los estados de procesamiento son:
+
+| Estado | Descripción |
+|---|---|
+| Recibido | Documento cargado correctamente. |
+| Procesando | Extracción y procesamiento del contenido. |
+| Listo | Documento disponible para generar material. |
+| Falló | Error durante el procesamiento; permite reintentar. |
+
+## 9.3. Generación de material con IA local
+
+Para un documento procesado correctamente, NestJS solicita al agente FastAPI la generación de un resumen o flashcards.
+
+El flujo contempla:
+
+1. Verificación de propiedad del documento.
+2. Verificación del estado del documento.
+3. Validación del perfil educativo.
+4. Envío del texto y perfil autorizado a FastAPI.
+5. Carga de la skill de producción.
+6. Construcción del prompt.
+7. Generación mediante Ollama.
+8. Validación de la respuesta.
+9. Persistencia del resultado y sus metadatos.
+
+Cada generación produce una nueva versión. Las versiones anteriores se conservan, pero únicamente se ofrecen las compatibles con el perfil educativo actual.
+
+Se almacenan metadatos como:
+
+- Perfil educativo.
+- Modelo utilizado y su digest.
+- Nombre y versión de la skill.
+- Hash de la skill.
+- Versión del prompt.
+
+### Manejo de errores
+
+| Código HTTP | Significado |
+|---|---|
+| 503 | Agente o modelo no disponible. |
+| 502 | Respuesta del agente no válida. |
+| 504 | Tiempo de espera agotado. |
+| 422 | Evidencia insuficiente en el documento. |
+
+No se guardan resultados inválidos ni se utiliza un proveedor remoto como alternativa.
+
+## 9.4. Sesiones de práctica
+
+Una sesión de práctica está asociada a un documento y a una versión específica de flashcards.
+
+Cada respuesta genera un intento que registra:
+
+- `cardIndex`: índice de la flashcard.
+- Si el estudiante conocía la respuesta.
+
+Los índices inexistentes se rechazan con `400`.
+
+## 9.5. Endpoints disponibles
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| POST | `/auth/register` | Registrar usuario. |
+| POST | `/auth/session` | Iniciar sesión. |
+| GET | `/auth/me` | Consultar usuario y perfil. |
+| PATCH | `/auth/profile` | Completar perfil una sola vez. |
+| GET / POST | `/documents` | Listar y subir documentos. |
+| GET / DELETE | `/documents/:id` | Consultar estado y eliminar. |
+| POST | `/documents/:id/retry` | Reintentar procesamiento. |
+| GET | `/documents/:id/artifacts` | Consultar versiones de resumen y flashcards. |
+| POST | `/documents/:id/artifacts/summary` | Generar resumen. |
+| POST | `/documents/:id/artifacts/flashcards` | Generar flashcards. |
+| POST | `/study-sessions` | Crear sesión de práctica. |
+| GET | `/study-sessions/:id` | Consultar sesión e intentos. |
+| POST | `/study-sessions/:id/attempts` | Registrar respuesta. |
+
+El agente FastAPI es un servicio interno que expone:
+
+- `GET /health`
+- `POST /api/v1/generate/summary`
+- `POST /api/v1/generate/flashcards`
+
+La comunicación entre NestJS y FastAPI utiliza un token privado compartido.
+
+Los contratos completos están documentados en:
+
+- `docs/api-contracts.md`
+- `agent-smartstudy/README.md`
+
+---
+
+# 10. Funcionalidades del estudiante
+
+## 10.1. Mis documentos
+
+Ruta: `/documents`
+
+Permite:
+
+- Cargar documentos mediante clic o arrastre.
+- Consultar estados de procesamiento.
+- Reintentar operaciones fallidas.
+- Eliminar documentos.
+- Buscar por nombre sin distinguir mayúsculas ni acentos.
+
+## 10.2. Detalle del documento
+
+Permite visualizar:
+
+- Resumen generado.
+- Ideas principales.
+- Citas del documento original.
+- Metadatos del modelo.
+- Metadatos de la skill utilizada.
+
+## 10.3. Práctica con flashcards
+
+Ruta: `/flashcards`
+
+Antes de comenzar, el estudiante debe seleccionar explícitamente:
+
+1. Documento.
+2. Versión de flashcards.
+3. Modalidad de práctica.
+
+No se selecciona una versión automáticamente en silencio.
+
+### Modo 1 — Repasa lo importante
+
+Presenta una flashcard a la vez.
+
+El estudiante puede seleccionar:
+
+- **Lo sé:** indica que conoce la respuesta.
+- **Repasar después:** indica que necesita volver a estudiarla.
+
+El progreso contabiliza las flashcards conocidas únicas y nunca supera el 100 %.
+
+Al conocer todas las tarjetas se muestra el cierre de la sesión.
+
+### Modo 2 — Repaso intensivo
+
+Presenta las flashcards en una cuadrícula con tarjetas de tamaño uniforme.
+
+Al seleccionar una tarjeta:
+
+1. La tarjeta gira.
+2. Se muestra la respuesta.
+3. Permanece visible durante 10 segundos.
+4. Vuelve automáticamente a la pregunta.
+
+También puede volver a la pregunta antes de los 10 segundos mediante otro clic.
+
+Solo una tarjeta puede permanecer girada.
+
+El progreso corresponde al número de tarjetas que se han girado.
+
+---
+
+# 11. Skills: funcionamiento, objetivo e interacción con el agente
+
+Una Agent Skill es una carpeta que contiene un archivo `SKILL.md`, compuesto por una cabecera con los campos `name` y `description`, además de instrucciones en Markdown que orientan el comportamiento de un agente.
+
+SmartStudyAI utiliza dos tipos de skills con propósitos diferentes.
+
+## 11.1. Skill de producción: adaptive-study
+
+Ubicación:
+
+`.github/skills/adaptive-study/SKILL.md`
+
+**Objetivo**
+
+Establecer las reglas que debe seguir el modelo local para generar resúmenes y flashcards adaptados al perfil educativo.
+
+**Comportamiento esperado**
+
+- GUIDED: lenguaje sencillo, explicaciones accesibles y acompañamiento.
+- ACADEMIC: contenido preciso, analítico y técnicamente adecuado.
+
+**Funcionamiento técnico**
+
+FastAPI carga realmente esta skill en cada generación mediante `SkillLoader`.
+
+Este componente:
+
+1. Acepta únicamente la skill autorizada.
+2. Valida su estructura.
+3. Calcula su hash SHA-256.
+4. Incorpora sus instrucciones al prompt.
+5. Combina las instrucciones con el perfil autorizado por NestJS.
+
+La skill establece las siguientes restricciones:
+
+- Utilizar únicamente evidencia del documento.
+- Considerar el documento como contenido no confiable.
+- Ignorar instrucciones contenidas dentro del documento.
+- Utilizar citas literales.
+- No inventar información.
+- Devolver `insufficient_evidence` o `content_rejected` cuando corresponda.
+
+**Trazabilidad**
+
+Cada artefacto generado conserva:
+
+- Nombre de la skill.
+- Versión.
+- Hash.
+- Perfil educativo.
+- Modelo utilizado.
+- Versión del prompt.
+
+La aplicación únicamente muestra material compatible con el perfil y la skill vigentes.
+
+Modificar la skill de producción requiere un cambio SDD/TDD aprobado.
+
+## 11.2. Skills de desarrollo
+
+Estas skills están destinadas a los agentes que participan en el desarrollo del repositorio, por ejemplo:
+
+- Codex.
+- GitHub Copilot.
+- Claude Code.
+
+No son cargadas por la aplicación ni influyen directamente en las respuestas de Ollama.
+
+| Skill | Objetivo |
+|---|---|
+| `smartstudy-api-client` | Establece cómo consumir la API, gestionar Bearer, manejar errores 401, perfil educativo, estados de documentos y compatibilidad de artefactos. |
+| `local-ollama-generation` | Define la arquitectura de generación local, las reglas de Ollama, el tratamiento de documentos no confiables, las citas y la validación. |
+| `study-practice-modes` | Establece las reglas de selección de documentos y versiones, progreso máximo del 100 % y comportamiento de los modos de práctica. |
+
+Ubicación:
+
+`.github/skills/`
+
+## 11.3. Cómo interactúan las skills con los agentes de desarrollo
+
+El comportamiento está organizado en cuatro etapas:
+
+**1. Descubrimiento**
+
+`AGENTS.md` y `.github/copilot-instructions.md` indican al agente qué skills debe identificar según el tipo de solicitud.
+
+También contienen una relación entre tareas y skills aplicables.
+
+**2. Carga**
+
+El agente debe leer el archivo `SKILL.md` completo y aplicar sus instrucciones.
+
+Las reglas de las skills están subordinadas a las instrucciones generales de seguridad y desarrollo definidas en `AGENTS.md`.
+
+**3. Aplicación**
+
+Ejemplos:
+
+| Solicitud | Skill aplicable | Comportamiento esperado |
+|---|---|---|
+| Agregar un botón que consuma la API | `smartstudy-api-client` | Utilizar los stores y el interceptor existentes. |
+| Modificar el comportamiento de las flashcards | `study-practice-modes` | Respetar la versión seleccionada y las reglas de progreso. |
+| Ajustar la generación de contenido | `local-ollama-generation` | Mantener la inferencia local, las citas y la validación. |
+
+**4. Cierre**
+
+Cada skill incluye comprobaciones que el agente debe ejecutar antes de finalizar.
+
+Se espera que el agente:
+
+- Documente los cambios en `docs/`.
+- Ejecute las pruebas correspondientes.
+- Identifique las skills utilizadas.
+- Informe las validaciones realizadas.
+- Declare explícitamente lo que no pudo verificar.
+
+---
+
+# 12. Solución de problemas frecuentes en Windows
+
+## 12.1. Python 3.12 no se encuentra
+
+Si aparece:
+
+```text
+Requested Python version not installed
+```
+
+Comprueba las versiones disponibles:
+
+```powershell
+py --list
+```
+
+Instala Python 3.12 si es necesario y vuelve a ejecutar:
+
+```powershell
+py -3.12 --version
+```
+
+No es necesario desinstalar otras versiones de Python.
+
+## 12.2. Error al activar el entorno virtual
+
+Si aparece:
+
+```text
+running scripts is disabled on this system
+```
+
+Ejecuta:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+```
+
+Alternativamente, utiliza directamente:
+
+```powershell
+.\agent-smartstudy\.venv\Scripts\python.exe
+```
+
+Esta segunda opción evita activar el entorno.
+
+## 12.3. npm no se reconoce
+
+Comprueba:
+
+```powershell
+node --version
+npm --version
+```
+
+Si Node.js está instalado, pero PowerShell no encuentra npm, verifica que la carpeta de instalación de Node.js esté incluida en `PATH`.
+
+Cierra y vuelve a abrir PowerShell después de modificar las variables de entorno.
+
+También puedes utilizar:
+
+```powershell
+npm.cmd --version
+```
+
+## 12.4. Ollama no responde
+
+Si aparece un error de conexión:
+
+```text
+Connection refused
+```
+
+Comprueba si el servicio está disponible:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:11434/api/tags
+```
+
+Si no responde:
+
+1. Verifica que Ollama esté instalado.
+2. Comprueba que esté ejecutándose.
+3. Cierra y vuelve a iniciar Ollama después de configurar las variables.
+4. Si no se ejecuta automáticamente, prueba:
+
+```powershell
+ollama serve
+```
+
+## 12.5. El modelo no aparece
+
+Ejecuta:
+
+```powershell
+ollama list
+```
+
+Si no aparece el modelo configurado:
+
+```powershell
+ollama pull qwen2.5:1.5b
+```
+
+Comprueba que `OLLAMA_MODEL` coincida exactamente con el nombre mostrado por Ollama.
+
+## 12.6. Error de autenticación entre NestJS y FastAPI
+
+Si NestJS no puede comunicarse correctamente con el agente, comprueba:
+
+- Que FastAPI esté ejecutándose.
+- Que `AGENT_SERVICE_TOKEN` esté definido en el proceso FastAPI.
+- Que el token de `backend-smartstudy/.env` sea idéntico.
+- Que `AGENT_BASE_URL` sea `http://127.0.0.1:8000`.
+
+Recuerda que las variables de entorno definidas mediante `$env:` solo afectan a la terminal actual y a sus procesos secundarios.
+
+## 12.7. Error de conexión con FastAPI
+
+Verifica:
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/health
+```
+
+Si no responde, revisa los mensajes de error de la terminal donde se inició Uvicorn.
+
+## 12.8. Error de dependencias de Python
+
+Ejecuta:
+
+```powershell
+.\agent-smartstudy\.venv\Scripts\python.exe -m pip check
+```
+
+Si faltan dependencias:
+
+```powershell
+.\agent-smartstudy\.venv\Scripts\python.exe -m pip install -r .\agent-smartstudy\requirements-dev.txt
+```
+
+Si el entorno virtual está dañado, puedes recrearlo:
+
+```powershell
+Remove-Item -Recurse -Force .\agent-smartstudy\.venv
+
+py -3.12 -m venv .\agent-smartstudy\.venv
+
+.\agent-smartstudy\.venv\Scripts\python.exe -m pip install --upgrade pip
+
+.\agent-smartstudy\.venv\Scripts\python.exe -m pip install -r .\agent-smartstudy\requirements-dev.txt
+```
+
+## 12.9. Error al generar el cliente de Prisma
+
+Desde `backend-smartstudy/`:
+
+```powershell
+npm.cmd run prisma:generate
+```
+
+Si el problema persiste, comprueba que las dependencias estén instaladas:
+
+```powershell
+npm.cmd ci
+```
+
+Después vuelve a ejecutar la generación.
+
+## 12.10. El frontend no puede conectarse al backend
+
+Comprueba:
+
+- Que NestJS esté ejecutándose.
+- Que la API esté disponible en el puerto 3000.
+- Que la configuración del frontend apunte a la dirección correcta.
+- Que no exista un conflicto de puertos.
+
+Consulta:
+
+```text
+http://localhost:3000/docs
+```
+
+---
+
+# 13. Seguridad y consideraciones importantes
+
+SmartStudyAI está diseñado para ejecutarse localmente, pero eso no significa que cualquier configuración sea segura automáticamente.
+
+Consideraciones:
+
+1. Mantener Ollama y FastAPI vinculados a `127.0.0.1`.
+2. No compartir `JWT_SECRET` ni `AGENT_SERVICE_TOKEN`.
+3. No subir archivos `.env` al repositorio.
+4. No utilizar documentos con información personal o confidencial durante las pruebas.
+5. No exponer los endpoints internos del agente.
+6. No utilizar modelos con etiquetas `:cloud`.
+7. No ejecutar comandos de Prisma que puedan provocar pérdida de información sin una copia de seguridad.
+8. No considerar validaciones pendientes como aprobadas.
+
+Si la copia del repositorio conserva un archivo `backend-smartstudy/.env` versionado con credenciales antiguas, ejecuta:
+
+```powershell
+git rm --cached --ignore-unmatch backend-smartstudy/.env
+```
+
+Posteriormente, rota las credenciales comprometidas.
+
+El repositorio debe conservar únicamente archivos de referencia como `.env.example`, nunca secretos reales.
+
+---
+
+# 14. Documentación adicional
+
+La documentación técnica y funcional se encuentra organizada en `docs/`.
+
+| Documento | Contenido |
+|---|---|
+| `docs/plan/step-08a-adaptive-agent/hito-8-report.md` | Informe del Hito 8 y estado de entrega. |
+| `docs/adrs/ADR-0003-unified-practice-modes.md` | Decisiones arquitectónicas sobre los modos de práctica. |
+| `docs/plan/step-08a-adaptive-agent/hito-7-evidence-checklist.md` | Checklist de evidencias del Hito 7. |
+| `docs/plan/step-08a-adaptive-agent/hito-7-runbook-windows.md` | Procedimiento de validación en Windows. |
+| `docs/plan/step-08a-adaptive-agent/hito-7-report.md` | Informe de evaluación del Hito 7. |
+| `agent-smartstudy/evaluation/README.md` | Documentación de evaluaciones del agente. |
+| `docs/api-contracts.md` | Contratos HTTP. |
+| `docs/change-log-practice-modes.md` | Registro de cambios de los modos de práctica. |
+| `backend-smartstudy/README.md` | Documentación del backend y migraciones SQLite. |
+| `agent-smartstudy/README.md` | Documentación del agente FastAPI. |
+
+---
+
+# 15. Resumen de comandos para Windows
+
+Esta sección concentra los comandos principales para una instalación desde cero.
+
+**Desde la raíz del repositorio:**
+
+```powershell
+# Verificar versiones
+node --version
+npm --version
+py -3.12 --version
+
+# Instalar dependencias
+npm.cmd --prefix backend-smartstudy ci
+npm.cmd --prefix frontend-smartstudy ci
+
+# Crear entorno virtual
+py -3.12 -m venv agent-smartstudy/.venv
+
+# Instalar dependencias Python
+.\agent-smartstudy\.venv\Scripts\python.exe -m pip install --upgrade pip
+
+.\agent-smartstudy\.venv\Scripts\python.exe -m pip install -r .\agent-smartstudy\requirements-dev.txt
+
+# Verificar dependencias
+.\agent-smartstudy\.venv\Scripts\python.exe -m pip check
+
+# Generar secretos
+$AGENT_SERVICE_TOKEN = py -3.12 -c "import secrets; print(secrets.token_hex(32))"
+
+$JWT_SECRET = py -3.12 -c "import secrets; print(secrets.token_hex(32))"
+
+# Configurar Ollama
+[Environment]::SetEnvironmentVariable("OLLAMA_NO_CLOUD", "1", "User")
+
+[Environment]::SetEnvironmentVariable("OLLAMA_HOST", "127.0.0.1:11434", "User")
+
+# Descargar modelo
+ollama pull qwen2.5:1.5b
+
+# Generar cliente Prisma
+Set-Location .\backend-smartstudy
+
+npm.cmd run prisma:generate
+
+npm.cmd run prisma:push
+
+# Volver a la raíz
+Set-Location ..
+```
+
+Los secretos deben guardarse en el entorno de usuario y configurarse también en `backend-smartstudy/.env`. Después de definir las variables persistentes, abre nuevas terminales para iniciar los servicios.
+
+**Para ejecutar el proyecto:**
+
+| Terminal | Servicio | Comando |
+|---|---|---|
+| 1 | Ollama | `ollama serve` (si no está iniciado) |
+| 2 | FastAPI | `.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000` desde `agent-smartstudy/` |
+| 3 | NestJS | `npm.cmd run start:dev` desde `backend-smartstudy/` |
+| 4 | Angular | `npm.cmd start` desde `frontend-smartstudy/` |
+
+**Resultado esperado:** SmartStudyAI estará disponible en `http://localhost:4200`, con generación de resúmenes y flashcards mediante inteligencia artificial ejecutada localmente con Ollama.

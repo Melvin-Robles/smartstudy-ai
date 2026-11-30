@@ -18,7 +18,7 @@ describe("AuthGuard", () => {
       providers: [
         provideHttpClient(withInterceptors([apiInterceptor])),
         provideHttpClientTesting(),
-        { provide: Router, useValue: { createUrlTree: () => redirect } },
+        { provide: Router, useValue: { createUrlTree: () => redirect, url: "/documents", navigateByUrl: jasmine.createSpy("navigateByUrl").and.resolveTo(true) } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -60,6 +60,13 @@ describe("AuthGuard", () => {
     result.subscribe((value) => (resolved = value));
     http.expectOne(API_BASE_URL + "/auth/me").flush({}, { status: 401, statusText: "Unauthorized" });
     expect(resolved).toBe(redirect);
+    expect(TestBed.inject(AuthStore).token()).toBeNull();
+  });
+  it("rejects a JWT whose exp claim already passed without calling the API", () => {
+    const payload = btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) - 60 }));
+    setup("header." + payload + ".firma");
+    expect(guard()).toBe(redirect);
+    http.expectNone(API_BASE_URL + "/auth/me");
     expect(TestBed.inject(AuthStore).token()).toBeNull();
   });
 });

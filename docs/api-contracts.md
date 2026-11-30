@@ -514,3 +514,7 @@ Errores comunes:
 5. Generar resumen o flashcards.
 6. Crear una sesión con `POST /study-sessions` enviando el artifactId seleccionado. Angular navega desde un documento con query params documentId y artifactId, o usa selectores explícitos desde /flashcards.
 7. Registrar cada respuesta con `POST /study-sessions/:id/attempts`.
+
+## Nota de consumo (ADR-0003)
+
+Un `401` de cualquier endpoint autenticado (token ausente, inválido o vencido) hace que el frontend limpie la sesión local y navegue a `/login`; el `401` de `POST /auth/session` (credenciales inválidas) no redirige. No hay cambios de contrato en la API.
